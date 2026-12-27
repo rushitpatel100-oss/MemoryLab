@@ -47,7 +47,7 @@ class BrowserSmoke(unittest.TestCase):
                         expect(page.get_by_text("Baseline memory saved.", exact=False)).to_be_visible(timeout=15000)
                         page.get_by_role("textbox", name="Search by topic").fill("Observatory")
                         page.get_by_role("button", name="Search", exact=True).click()
-                        expect(page.get_by_text("Observatory: Telescope is on the roof.", exact=True)).to_be_visible()
+                        expect(page.get_by_text("observatory: Telescope is on the roof.", exact=True)).to_be_visible()
                         page.get_by_role("link", name="Evaluation Studio", exact=True).click()
                         expect(page.get_by_role("heading", name="Evaluation Studio", exact=True)).to_be_visible(timeout=15000)
                         page.get_by_role("button", name="Run evaluation").click()
