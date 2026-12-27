@@ -12,7 +12,9 @@ const UPDATE = "Orchid Center moved its workshop to Cedar Room.";
 const TOPIC = "orchid-demo";
 const SIZE = { width: 1440, height: 1080 };
 const OUTPUT = path.resolve(__dirname, "../assets/demo.webm");
-const visibleText = (page, text) => page.getByText(text, { exact: true }).filter({ visible: true });
+// Facts must appear in a rendered plain-text card, not merely in the input.
+const visibleText = (page, text) => page.getByTestId("stText")
+  .getByText(text, { exact: true }).filter({ visible: true });
 
 async function idle(page) {
   // Streamlit rebuilds widgets during a rerun, including after st.rerun().
