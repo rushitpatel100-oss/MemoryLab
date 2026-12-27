@@ -164,6 +164,7 @@ These small, curated examples are not independent model accuracy, and the 32 cra
 | [Workspace UI guide](docs/ui_workspace.md) | Navigation, responsive design and browser checks |
 | [Upgrade notes](docs/upgrade_v2.md) | Configuration, migration, tests, cache and studio |
 | [Reliability improvements](docs/upgrade_phase1.md) | Phase 1 fixes and verification |
+| [Portfolio audit](docs/portfolio_audit.md) | Final bug fixes, verification scope and recording safeguards |
 | [Windows quickstart](docs/windows_quickstart.md) | Local installation and troubleshooting |
 | [Original architecture](docs/architecture_v1.md) | V1 component boundaries |
 | [Demo storyboard](docs/demo_storyboard.md) | Fictional walkthrough |

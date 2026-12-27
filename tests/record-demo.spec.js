@@ -21,10 +21,49 @@ async function idle(page) {
   await expect(page.getByTestId("stException")).toHaveCount(0);
 }
 
+async function rerun(page, action) {
+  await idle(page);
+  // Observe the real script-state transition before dispatching an action.
+  // A simple idle assertion immediately after a click can race the WebSocket.
+  await page.evaluate(() => {
+    window.__demoRerunObserver?.disconnect();
+    window.__demoRerunComplete = false;
+    window.__demoRerunObserver = new MutationObserver((records) => {
+      if (records.some((r) => r.oldValue === "running"
+          && r.target.getAttribute("data-test-script-state") === "notRunning")) {
+        window.__demoRerunComplete = true;
+      }
+    });
+    window.__demoRerunObserver.observe(document.body, {
+      subtree: true, attributes: true, attributeOldValue: true,
+      attributeFilter: ["data-test-script-state"],
+    });
+  });
+  try {
+    await action();
+    await page.waitForFunction(() => window.__demoRerunComplete, { }, { timeout: 15000 });
+    await idle(page);
+  } finally {
+    await page.evaluate(() => window.__demoRerunObserver?.disconnect());
+  }
+}
+
+async function setInput(page, locator, value) {
+  if (await locator.inputValue() !== value) {
+    await rerun(page, async () => {
+      await locator.fill(value);
+      await locator.blur();
+    });
+  }
+  await expect(locator).toHaveValue(value);
+}
+
 async function openTab(page, name) {
   await idle(page);
   const tab = page.getByRole("tab", { name, exact: true });
-  await tab.click();
+  if (await tab.getAttribute("aria-selected") !== "true") {
+    await rerun(page, () => tab.click());
+  }
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
@@ -66,21 +105,16 @@ async function review(page, fact) {
   await openTab(page, "Add or update");
   const topic = page.getByRole("textbox", { name: "New memory topic", exact: true });
   const input = page.getByRole("textbox", { name: "New memory fact", exact: true });
-  await topic.fill(TOPIC);
-  await topic.blur();
-  await idle(page);
-  await input.fill(fact);
-  await input.blur();
-  await idle(page);
-  await expect(input).toHaveValue(fact);
-  await page.getByRole("button", { name: "Review possible conflicts", exact: true }).click();
+  await setInput(page, topic, TOPIC);
+  await setInput(page, input, fact);
+  await rerun(page, () => page.getByRole("button", { name: "Review possible conflicts", exact: true }).click());
   await expect(visibleText(page, fact)).toBeVisible();
   await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeVisible();
   await idle(page);
 }
 
 async function save(page, id, fact) {
-  await page.getByRole("button", { name: "Save reviewed memory", exact: true }).click();
+  await rerun(page, () => page.getByRole("button", { name: "Save reviewed memory", exact: true }).click());
   await expect(page.getByText(new RegExp("Memory M" + id + " saved\\."))).toBeVisible();
   // The explicit rerun after a save removes the old review widgets. Wait for
   // them to disappear (even if hidden in another tab) and the new library.
@@ -153,7 +187,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     await caption(page, "Review an update without deleting unrelated facts");
     await review(page, UPDATE);
     const oldReview = page.getByTestId("stRadio").filter({ hasText: "What should happen to M1?" });
-    await oldReview.getByText("Supersede old memory", { exact: true }).click();
+    await rerun(page, () => oldReview.getByText("Supersede old memory", { exact: true }).click());
     await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeDisabled();
     await idle(page);
     for (const label of [
@@ -161,7 +195,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
       "Both describe the same specific attribute.",
       "The new fact makes this exact older fact outdated.",
     ]) {
-      await page.getByText(label, { exact: true }).click();
+      await rerun(page, () => page.getByText(label, { exact: true }).click());
       await expect(page.getByRole("checkbox", { name: label, exact: true })).toBeChecked();
       await idle(page);
     }
@@ -179,8 +213,9 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
 
     await navigate(page, "Ask", "/ask");
     await caption(page, "Keyword retrieval · current evidence, no model required");
-    await page.getByRole("textbox", { name: "Ask a question", exact: true }).fill("Where does Orchid Center hold its workshop now?");
-    await page.getByRole("button", { name: "Find related memories", exact: true }).click();
+    await setInput(page, page.getByRole("textbox", { name: "Ask a question", exact: true }),
+                   "Where does Orchid Center hold its workshop now?");
+    await rerun(page, () => page.getByRole("button", { name: "Find related memories", exact: true }).click());
     await expect(visibleText(page, UPDATE)).toBeVisible();
     await expect(visibleText(page, SOURCE)).toHaveCount(0);
     await top(page);
@@ -188,7 +223,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
 
     await navigate(page, "Evaluation Studio", "/Evaluation_Studio");
     await caption(page, "Evaluation Studio · run labelled regression cases");
-    await page.getByRole("button", { name: "Run evaluation", exact: true }).click();
+    await rerun(page, () => page.getByRole("button", { name: "Run evaluation", exact: true }).click());
     await expect(page.getByText(/Evaluation finished\. Open Results/)).toBeVisible();
     await openTab(page, "Results & review");
     await expect(page.getByText("Most recent completed run", { exact: true })).toBeVisible();

@@ -41,7 +41,7 @@ def render_memories():
     b.metric("Topics", len(topics), border=True)
     c.metric("Superseded", len(history) - len(active), border=True)
 
-    library, review, timeline = st.tabs(["Library", "Add or update", "History"])
+    library, review, timeline = st.tabs(["Library", "Add or update", "History"], key="memories_tab", on_change="rerun")
     with library:
         st.subheader("Memory library")
         query = st.text_input("Search by topic", placeholder="Search active topics", key="library_query")

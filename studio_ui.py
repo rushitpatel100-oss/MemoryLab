@@ -211,7 +211,7 @@ def render_studio():
     except (ValueError, OSError) as exc:
         error_feedback("Configuration error.", exc, "Check the variables documented in .env.example.")
         st.stop()
-    benchmark, result_tab, compare_tab = st.tabs(["Run benchmark", "Results & review", "Compare runs"])
+    benchmark, result_tab, compare_tab = st.tabs(["Run benchmark", "Results & review", "Compare runs"], key="studio_tab", on_change="rerun")
     with benchmark:
         render_benchmark(config)
     report = st.session_state.get("studio_report")

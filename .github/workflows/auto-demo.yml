@@ -39,22 +39,12 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           python -m pip check
-          if [ -f package-lock.json ]; then
-            npm ci --ignore-scripts --no-audit --no-fund
-          else
-            npm install --ignore-scripts --no-audit --no-fund
-          fi
+          npm ci --ignore-scripts --no-audit --no-fund
           npx playwright install --with-deps chromium
           if ! command -v ffprobe >/dev/null; then
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-      - name: Upload recorded npm resolution
-        uses: actions/upload-artifact@v6
-        with:
-          name: demo-npm-lock
-          path: package-lock.json
-          if-no-files-found: error
       - name: Record and validate the real 30–45 second demo
         run: npm run record-demo
       - name: Upload verified WebM

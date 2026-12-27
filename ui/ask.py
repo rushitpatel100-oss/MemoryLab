@@ -161,7 +161,7 @@ def render_ask():
     mode = st.selectbox("Retrieval method", modes, index=modes.index(ctx.config.retrieval.mode),
                         format_func=str.title, key="retrieval_mode")
     st.caption("Hybrid combines semantic and keyword ranking. Keyword search works without Ollama.")
-    evidence, answer = st.tabs(["Find evidence", "Generate answer"])
+    evidence, answer = st.tabs(["Find evidence", "Generate answer"], key="ask_tab", on_change="rerun")
     with evidence:
         render_search(ctx, mode)
     with answer:

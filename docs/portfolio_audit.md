@@ -10,6 +10,7 @@ This pass builds on the previously merged reliability, retrieval, Evaluation Stu
 | A partial or invalid HTTP response could escape expected model-connection error handling. | Convert HTTP protocol failures to recoverable transport errors. |
 | URL parsing can strip whitespace, and missing examples can lead to configuration drift. | Reject whitespace/control characters in Ollama URLs; test the example keys against the loader. The temporary demo directory is internal and set by the launcher. |
 | Error notices could disappear on unrelated reruns, leaving misleading empty results. | Persist validation/connection errors in the request state and display only the applicable empty, error, stale or success state. |
+| Native tabs could return to the first tab during a Streamlit rerun, interrupting a multi-step review. | Use keyed, state-tracking native tabs; assert selection retention in the real browser and wait for script transitions during recording. |
 | Unused research-script imports and an obsolete README recording placeholder. | Remove unused imports while retaining historical patchable HTTP imports; add tested recording, documentation and resume bullets. |
 
 The previously approved platform upgrades are versioned and transactional storage/configuration, model-aware hybrid retrieval with a persistent embedding cache, and an isolated Evaluation Studio with report comparison and human evidence review. The responsive four-workspace redesign is also retained.

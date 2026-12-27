@@ -173,7 +173,7 @@ def render_experiments():
     page_header("Experiments", "Controlled research tools for comparing model behavior and memory update strategies.")
     ctx = open_workspace()
     demo_notice(ctx.config)
-    impact, baseline = st.tabs(["Memory Impact Lab", "Research baseline"])
+    impact, baseline = st.tabs(["Memory Impact Lab", "Research baseline"], key="experiments_tab", on_change="rerun")
     with impact:
         render_impact(ctx)
     with baseline:
