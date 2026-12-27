@@ -14,11 +14,25 @@ const SIZE = { width: 1440, height: 1080 };
 const OUTPUT = path.resolve(__dirname, "../assets/demo.webm");
 const visibleText = (page, text) => page.getByText(text, { exact: true }).filter({ visible: true });
 
+async function idle(page) {
+  // Streamlit rebuilds widgets during a rerun, including after st.rerun().
+  // The pinned runtime exposes this script state on the real app element.
+  await expect(page.getByTestId("stApp")).toHaveAttribute("data-test-script-state", "notRunning");
+  await expect(page.getByTestId("stException")).toHaveCount(0);
+}
+
+async function openTab(page, name) {
+  await idle(page);
+  const tab = page.getByRole("tab", { name, exact: true });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+}
+
 async function navigate(page, name, route) {
   await page.getByRole("link", { name: new RegExp(name + "$") }).click();
   await expect(page).toHaveURL(new RegExp(route + "$"));
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  await expect(page.getByTestId("stException")).toHaveCount(0);
+  await idle(page);
 }
 
 async function top(page) {
@@ -49,18 +63,32 @@ async function caption(page, text) {
 }
 
 async function review(page, fact) {
-  await page.getByRole("tab", { name: "Add or update", exact: true }).click();
-  await page.getByRole("textbox", { name: "New memory topic", exact: true }).fill(TOPIC);
-  await page.getByRole("textbox", { name: "New memory fact", exact: true }).fill(fact);
+  await openTab(page, "Add or update");
+  const topic = page.getByRole("textbox", { name: "New memory topic", exact: true });
+  const input = page.getByRole("textbox", { name: "New memory fact", exact: true });
+  await topic.fill(TOPIC);
+  await topic.blur();
+  await idle(page);
+  await input.fill(fact);
+  await input.blur();
+  await idle(page);
+  await expect(input).toHaveValue(fact);
   await page.getByRole("button", { name: "Review possible conflicts", exact: true }).click();
   await expect(visibleText(page, fact)).toBeVisible();
   await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeVisible();
+  await idle(page);
 }
 
-async function save(page, id) {
+async function save(page, id, fact) {
   await page.getByRole("button", { name: "Save reviewed memory", exact: true }).click();
   await expect(page.getByText(new RegExp("Memory M" + id + " saved\\."))).toBeVisible();
-  await expect(page.getByTestId("stException")).toHaveCount(0);
+  // The explicit rerun after a save removes the old review widgets. Wait for
+  // them to disappear (even if hidden in another tab) and the new library.
+  await expect(page.getByTestId("stButton").filter({ hasText: "Save reviewed memory" })).toHaveCount(0);
+  await idle(page);
+  await openTab(page, "Library");
+  await expect(visibleText(page, fact)).toBeVisible();
+  await idle(page);
 }
 
 function verifyVideo(filename) {
@@ -91,9 +119,9 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     await expect(page.getByText(/ISOLATED DEMO MODE/)).toBeVisible();
     await expect(page.getByText("No active memories yet", { exact: true })).toBeVisible();
     await review(page, SOURCE);
-    await save(page, 1);
+    await save(page, 1, SOURCE);
     await review(page, COMPATIBLE);
-    await save(page, 2);
+    await save(page, 2, COMPATIBLE);
   } finally {
     await prep.close();
   }
@@ -127,6 +155,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     const oldReview = page.getByTestId("stRadio").filter({ hasText: "What should happen to M1?" });
     await oldReview.getByText("Supersede old memory", { exact: true }).click();
     await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeDisabled();
+    await idle(page);
     for (const label of [
       "Both statements refer to the same person or object.",
       "Both describe the same specific attribute.",
@@ -134,11 +163,12 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     ]) {
       await page.getByText(label, { exact: true }).click();
       await expect(page.getByRole("checkbox", { name: label, exact: true })).toBeChecked();
+      await idle(page);
     }
     await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeEnabled();
     await holdUntil(13500, 1400);
-    await save(page, 3);
-    await page.getByRole("tab", { name: "History", exact: true }).click();
+    await save(page, 3, UPDATE);
+    await openTab(page, "History");
     await expect(visibleText(page, UPDATE)).toBeVisible();
     await expect(visibleText(page, COMPATIBLE)).toBeVisible();
     await expect(visibleText(page, SOURCE)).toBeVisible();
@@ -160,7 +190,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     await caption(page, "Evaluation Studio · run labelled regression cases");
     await page.getByRole("button", { name: "Run evaluation", exact: true }).click();
     await expect(page.getByText(/Evaluation finished\. Open Results/)).toBeVisible();
-    await page.getByRole("tab", { name: "Results & review", exact: true }).click();
+    await openTab(page, "Results & review");
     await expect(page.getByText("Most recent completed run", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "JSON report", exact: true })).toBeVisible();
     const metric = page.getByTestId("stMetric").filter({ hasText: "Execution errors" });
