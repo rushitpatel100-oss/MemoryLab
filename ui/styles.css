@@ -2,7 +2,8 @@
    Layout rules are intentionally scoped to the main content and native widgets. */
 [data-testid="stMainBlockContainer"] {
   max-width: 78rem;
-  padding-top: clamp(1.1rem, 3vw, 2.6rem);
+  /* The fixed Streamlit toolbar occupies the first 3.75rem. */
+  padding-top: clamp(4.25rem, 5vw, 4.75rem);
   padding-bottom: 5rem;
 }
 [data-testid="stMainBlockContainer"] h1 {
@@ -21,6 +22,7 @@
   line-height: 1.4;
   letter-spacing: -0.012em;
 }
+[data-testid="stCaptionContainer"],
 [data-testid="stCaptionContainer"] p {
   color: inherit;
   opacity: 1;
@@ -63,11 +65,19 @@
   min-height: 44px;
   white-space: nowrap;
 }
+/* The accent must contrast with white button text, so use the theme's body
+   text for selected tab labels in both themes. The native accent underline
+   plus font weight distinguish the selection without relying on color. */
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [role="tab"][aria-selected="true"],
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [role="tab"][aria-selected="true"] p {
+  color: inherit;
+  font-weight: 650;
+}
 /* Preserve native color/focus indicators; never remove an outline. */
 @media (max-width: 640px) {
   [data-testid="stMainBlockContainer"] {
     padding-inline: 1rem;
-    padding-top: 1.25rem;
+    padding-top: 4.5rem;
   }
   [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] {
     flex-wrap: wrap;

@@ -17,6 +17,32 @@ ROOT = Path(__file__).resolve().parents[1]
 SCREENSHOTS = ROOT / "results" / "raw" / "ui_screenshots"
 
 
+def assert_page_layout(test, page, heading, *, background):
+    title = page.get_by_role("heading", name=heading, exact=True)
+    expect(title).to_be_visible(timeout=15000)
+    expect(page.locator('[data-testid="stException"]')).to_have_count(0)
+    # A visible Playwright element may still be covered by a fixed header.
+    test.assertTrue(title.evaluate("""el => {
+        const header = document.querySelector('[data-testid="stHeader"]');
+        return !header || el.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1;
+    }"""), f"{heading} overlaps the fixed toolbar")
+    test.assertTrue(page.evaluate(r"""background => {
+        function lum(rgb) {
+            const v = rgb.match(/[\d.]+/g).slice(0,3).map(n => {
+                const s = Number(n) / 255;
+                return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
+            });
+            return v[0] * .2126 + v[1] * .7152 + v[2] * .0722;
+        }
+        const tab = document.querySelector('[data-testid="stTabs"] [role="tab"][aria-selected="true"]');
+        if (!tab) return false;
+        const text = lum(getComputedStyle(tab.querySelector('p') || tab).color);
+        const bg = lum(background);
+        return (Math.max(text,bg) + .05) / (Math.min(text,bg) + .05) >= 4.5;
+    }""", background), f"{heading} selected tab contrast is below 4.5:1")
+
+
+
 class BrowserSmoke(unittest.TestCase):
     def test_memory_ask_studio_and_responsive_layout(self):
         SCREENSHOTS.mkdir(parents=True, exist_ok=True)
@@ -57,6 +83,7 @@ class BrowserSmoke(unittest.TestCase):
                         expect(page.get_by_text("Memory M1 saved.", exact=False)).to_be_visible(timeout=15000)
                         page.get_by_role("tab", name="Library", exact=True).click()
                         expect(page.get_by_text("Telescope is on the roof.", exact=True).filter(visible=True)).to_be_visible(timeout=15000)
+                        assert_page_layout(self, page, "Memories", background="rgb(255,255,255)")
                         page.screenshot(path=str(SCREENSHOTS / "desktop-memories.png"))
                         page.get_by_role("link", name=re.compile(r"\bAsk\b")).click()
                         expect(page.get_by_role("heading", name="Ask", exact=True)).to_be_visible(timeout=15000)
@@ -79,15 +106,19 @@ class BrowserSmoke(unittest.TestCase):
                         mobile = browser.new_page(viewport={"width": 390, "height": 844},
                                                   is_mobile=True, has_touch=True, color_scheme="dark")
                         mobile.on("pageerror", lambda exc: errors.append(str(exc)))
-                        for path, heading, screenshot in (
-                            ("/", "Memories", "mobile-memories.png"),
-                            ("/ask", "Ask", "mobile-ask.png"),
-                            ("/Evaluation_Studio", "Evaluation Studio", "mobile-evaluation.png"),
-                            ("/experiments", "Experiments", "mobile-experiments.png"),
+                        for path, heading, control, screenshot in (
+                            ("/", "Memories", "Search by topic", "mobile-memories.png"),
+                            ("/ask", "Ask", "Ask a question", "mobile-ask.png"),
+                            ("/Evaluation_Studio", "Evaluation Studio", "Run evaluation", "mobile-evaluation.png"),
+                            ("/experiments", "Experiments", "Run with/without-memory experiment", "mobile-experiments.png"),
                         ):
                             mobile.goto(url + path)
-                            expect(mobile.get_by_role("heading", name=heading, exact=True)).to_be_visible(timeout=15000)
-                            expect(mobile.locator('[data-testid="stException"]')).to_have_count(0)
+                            # Wait for the interactive widget, not just the heading; loading
+                            # skeletons can be visible during the first render.
+                            role = "textbox" if heading in ("Memories", "Ask") else "button"
+                            expect(mobile.get_by_role(role, name=control, exact=True)).to_be_visible(timeout=15000)
+                            expect(mobile.locator('[data-testid="stSkeleton"]')).to_have_count(0)
+                            assert_page_layout(self, mobile, heading, background="rgb(16,27,36)")
                             self.assertTrue(mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"),
                                             f"Document overflows at {path}")
                             self.assertTrue(mobile.evaluate("""() => {
