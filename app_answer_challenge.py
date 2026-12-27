@@ -8,6 +8,8 @@ Labels remain amendable until the reviewer explicitly freezes the set.
 """
 import streamlit as st
 
+from ui.shared import apply_style, error_feedback
+
 from scripts.phase13_review import (
     LABELS, SIGNOFF, load_dataset, load_signoff, lock_signoff,
     record_decision, save_signoff,
@@ -15,7 +17,8 @@ from scripts.phase13_review import (
 
 st.set_page_config(page_title="MemoryLab — Answer Challenge Review",
                    page_icon="🧠", layout="wide")
-st.title("MemoryLab · Phase 13 answer-support review")
+apply_style()
+st.title("Answer-support review")
 st.caption(
     "Label the candidate answer using the fictional source facts, "
     "without seeing the novelty probe's predictions. "
@@ -23,14 +26,18 @@ st.caption(
 )
 
 try:
-    data, digest = load_dataset()
-    cases = data["cases"]
-    ids = {c["id"] for c in cases}
-    review = load_signoff(SIGNOFF, digest, ids)
+    with st.spinner("Loading fictional cases and saved reviews…"):
+        data, digest = load_dataset()
+        cases = data["cases"]
+        ids = {c["id"] for c in cases}
+        review = load_signoff(SIGNOFF, digest, ids)
 except (OSError, ValueError) as exc:
-    st.error("Cannot load the answer challenge: " + str(exc))
+    error_feedback("Cannot load the answer challenge.", exc, "Check the benchmark and existing signoff file; do not delete prior decisions.")
     st.stop()
 
+flash = st.session_state.pop("challenge_saved", None)
+if flash:
+    st.success(flash)
 count = len(review["decisions"])
 total = len(cases)
 locked = bool(review.get("locked_at"))
@@ -55,10 +62,14 @@ choice = st.selectbox(
 case = cases[choice]
 cid = case["id"]
 st.subheader("Case " + cid)
-for m in case["retrieved_memories"]:
-    st.write(f"**[M{m['id']}]** {m['fact']}")
-st.write("**Question:** " + case["question"])
-st.write("**Candidate answer:** " + case["candidate_answer"])
+with st.container(border=True):
+    st.markdown("**Retrieved evidence**")
+    for m in case["retrieved_memories"]:
+        st.text(f"[M{m['id']}] {m['fact']}")
+    st.markdown("**Question**")
+    st.text(case["question"])
+    st.markdown("**Candidate answer**")
+    st.text(case["candidate_answer"])
 
 current = review["decisions"].get(cid, {})
 if locked:
@@ -82,14 +93,15 @@ else:
             height=95,
             placeholder="For example: the sentence specifies an old day, not the new day.",
         )
-        submitted = st.form_submit_button("Save review")
+        submitted = st.form_submit_button("Save review", type="primary")
     if submitted:
         try:
             record_decision(review, cid, label, rationale, ids)
             save_signoff(review)
         except (OSError, ValueError) as exc:
-            st.error("Could not save the decision: " + str(exc))
+            error_feedback("Could not save the decision.", exc, "Check the reason and reload if the signoff changed.")
         else:
+            st.session_state["challenge_saved"] = "Review saved."
             st.rerun()
 
 st.divider()
@@ -108,7 +120,7 @@ if not locked and count == total:
             lock_signoff(review, ids)
             save_signoff(review)
         except (OSError, ValueError) as exc:
-            st.error("Could not freeze labels: " + str(exc))
+            error_feedback("Could not freeze labels.", exc, "Review every case and confirm the signoff before retrying.")
         else:
             st.rerun()
 

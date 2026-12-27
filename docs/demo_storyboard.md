@@ -10,23 +10,25 @@ Show the [architecture diagram](architecture_v1.md) and briefly identify the loc
 
 ## 0:30–1:45 — Keep a compatible fact
 
-- Section 1: new topic `orchid-demo` and first fact **Orchid Center holds its workshop in Maple Room.**
-- Section 7: new fact **Orchid Center provides a digital projector.**
+- Memories → Add or update: enter new topic `orchid-demo` and first fact **Orchid Center holds its workshop in Maple Room.**
+- Memories → Add or update: new fact **Orchid Center provides a digital projector.**
 - Review the earlier memory and choose **Keep both**, regardless of any unreliable automatic suggestion.
-- Section 2: demonstrate both memories are active.
+- Memories → Library: demonstrate both memories are active.
 
 Narration: “Two independent attributes should coexist even under the same topic.”
 
 ## 1:45–2:45 — Selectively supersede only the outdated fact
 
-- Section 7: propose **Orchid Center moved its workshop from Maple Room to Cedar Room.**
+- Memories → Add or update: propose **Orchid Center moved its workshop from Maple Room to Cedar Room.**
 - Mark the Maple Room fact **Supersede old memory** with all three accurate confirmation boxes; retain the digital-projector fact with **Keep both**.
-- Section 3: display inactive Maple Room history, active projector and active Cedar Room update.
+- Memories → History: display inactive Maple Room history, active projector and active Cedar Room update.
 - Demonstrate a duplicate attempt being blocked. Do not intentionally perform destructive saves.
 
 Narration: “Old information remains auditable, and a new location need not erase an unrelated projector fact.”
 
 ## 2:45–3:30 — Evidence-based answering and limits
+
+Open **Ask → Generate answer**.
 
 - Ask **Where does Orchid Center hold its workshop now?** and inspect the retrieved memory evidence for **Cedar Room**. The model's precise wording can vary.
 - Ask **What is the entrance ticket price for Orchid Center?**; no saved fact gives this answer. Record what the model actually says. A single abstention is **not proof it always abstains**.
@@ -35,7 +37,7 @@ Narration: “The answers come from a locally hosted small language model. It is
 
 ## 3:30–4:30 — Research lesson and results
 
-Show the README results table. Briefly discuss:
+Open **Evaluation Studio → Run benchmark** with keyword retrieval and answer generation off. Inspect the 12 fictional cases, profile metrics and case evidence. Then show the historical README results table. Briefly discuss:
 - Original versus strict extraction: the strict mode abstained too often.
 - Lexical screen missed 12/22 deliberately curated unsupported answers.
 - The semantic verification experiment accepted all 32 crafted answers, including all 22 labelled unsupported.

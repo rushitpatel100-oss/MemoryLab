@@ -1,12 +1,12 @@
 # MemoryLab — Windows first-time setup
 
-These instructions were prepared for a Windows local-first portfolio release. They have **not yet been independently executed on a fresh Windows installation**. The project owner's existing machine passed 295 automated tests by report.
+Use these instructions to install the local application on Windows. GitHub Actions also runs clean-environment Windows regression tests.
 
 ## 1. Install dependencies
 
 Install **Python 3.11 or newer (3.12 recommended)** and **GitHub Desktop**. Install Ollama from https://ollama.com/download; it runs the local embedding and answer models. Open GitHub Desktop, clone the MemoryLab repository, and choose **Repository → Open in your editor** or **Show in Explorer**. Open **Command Prompt** inside that folder (the folder containing `app.py`).
 
-The repository is currently private. Access requires the owner's GitHub permissions until publication.
+The repository is public.
 
 ## 2. Create a virtual environment
 
@@ -35,7 +35,7 @@ Keep Ollama running. The embedding model supports search; the Qwen model generat
 python -m scripts.v1_release_readiness --check-models
 ~~~
 
-Expected on the V1.0 candidate revision: **295 unit tests** and the engineering checks. A passing readiness report is saved under `results\raw\v1_release_readiness_XXX.md` and is excluded from Git. Failures must be investigated; the reported first-party acceptance from an existing installation does not guarantee a fresh install will pass.
+The readiness command runs the current regression suite and engineering checks. A passing readiness report is saved under `results\raw\v1_release_readiness_XXX.md` and is excluded from Git. Failures must be investigated; the reported first-party acceptance from an existing installation does not guarantee a fresh install will pass.
 
 ## 5. Start a temporary fictional demo
 
@@ -63,7 +63,7 @@ Only after understanding the application and its limitations:
 python -m streamlit run app.py
 ~~~
 
-This default mode stores facts in the local project `memorylab.db`. **Section 1's research baseline can replace all active facts in a topic after acknowledgement.** To update one fact while preserving another, use **Section 7: Smart Memory Review**. The application is experimental and has no guarantee of correct LLM inference. Avoid storing secrets or highly sensitive personal information.
+This default mode stores facts in the local project `memorylab.db`. **Experiments → Research baseline** can replace all active facts in a topic after acknowledgement. To update one fact while preserving another, use **Memories → Add or update (Smart Memory Review)**. The application is experimental and has no guarantee of correct LLM inference. Avoid storing secrets or highly sensitive personal information.
 
 ## Troubleshooting
 

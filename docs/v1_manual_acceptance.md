@@ -1,5 +1,7 @@
 # MemoryLab V1.0 — Isolated manual acceptance walkthrough
 
+> **Current navigation for this historical acceptance checklist:** Section 1 is **Experiments → Research baseline**; Section 2 is **Memories → Library**; Section 3 is **Memories → History**; Section 4 is **Ask → Find evidence**; Section 5 is **Ask → Generate answer**; Section 7 is **Memories → Add or update (Smart Memory Review)**. Prefer the safer Add or update workflow for the first memory too.
+
 **Run only with fictional facts.** This checks the real Streamlit app without touching the normal `memorylab.db` file. It is NOT an accuracy test of the LLM.
 
 ## Prior manual test failed: stop and restart safely

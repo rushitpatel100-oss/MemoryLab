@@ -1,6 +1,6 @@
 # MemoryLab engineering upgrade
 
-This upgrade keeps the original seven memory sections, human review workflow and research scripts intact, and adds a separate Evaluation Studio. The published V1.0 release is unchanged.
+This upgrade preserves all seven original memory functions, human review and research scripts, and adds a separate Evaluation Studio. The redesigned interface now organizes these workflows into dedicated sidebar pages; see [UI guide](ui_workspace.md). The published V1.0 release is unchanged.
 
 ## Configuration and migrations
 

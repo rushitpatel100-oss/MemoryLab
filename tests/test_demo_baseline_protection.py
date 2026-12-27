@@ -86,7 +86,7 @@ class DemoBaselineProtectionTests(unittest.TestCase):
                             baseline_review_key("topic", "fact", [1, 2]))
 
     def test_demo_button_is_disabled_despite_acknowledgement(self):
-        source = (ROOT / "app.py").read_text(encoding="utf-8")
+        source = (ROOT / "ui/experiments.py").read_text(encoding="utf-8")
         self.assertIn("demo_bulk_overwrite_blocked =", source)
         self.assertIn("or demo_bulk_overwrite_blocked,", source)
         self.assertIn("ISOLATED DEMO SAFEGUARD", source)
