@@ -34,9 +34,26 @@ python -m scripts.launch_v1_demo
 
 The demo uses a **disposable, isolated SQLite database**; stopping the launcher with **Ctrl+C** removes its temporary data. If Streamlit says the default port is occupied, rerun with an available port, for example `python -m scripts.launch_v1_demo --port 8505`. Verify the **ISOLATED DEMO MODE** banner.
 
-For an ordinary persistent local database, run `python -m streamlit run app.py`. This uses the local `memorylab.db` file by default; **do not use personal memories for a public demonstration**.
+For an ordinary persistent local database, run `python -m streamlit run app.py --server.address 127.0.0.1`. This uses the local `memorylab.db` file by default; **do not use personal memories for a public demonstration**.
 
 [First-time Windows setup and troubleshooting](docs/windows_quickstart.md) · [Safe demo walkthrough](docs/v1_manual_acceptance.md)
+
+## Maintainer notes — reliability upgrade (Phase 1)
+
+The current development changes retain the V1.0 research workflow while making memory writes and review files safer. Topic matching now uses consistent Unicode, case and spacing normalization (existing historical rows are not rewritten). The Smart Memory Review includes a **Manual review (no model)** option and can review topics with more than ten active memories. Local Ollama failures do not automatically replace or discard any fact.
+
+The application reads environment variables from the process environment. See [`.env.example`](.env.example) for supported variables; copying it alone does not load settings. The isolated launcher sets its own temporary database path and must be used for demo mode. Streamlit binds to loopback by default.
+
+Run the independent offline test suite from the repository root:
+
+~~~bash
+python -m unittest discover -s tests -v
+python -m scripts.evaluate_downstream_memory
+~~~
+
+The second command uses project-authored fictional scenarios and isolated SQLite files. It does not run an LLM or open your personal database.
+
+[Phase 1 changes, verification and remaining limitations](docs/upgrade_phase1.md)
 
 ## Architecture
 

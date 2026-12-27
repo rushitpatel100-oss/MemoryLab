@@ -3,6 +3,8 @@
 import json
 import urllib.request
 
+from model_validation import chat_content, validate_text
+
 OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
 DEFAULT_CHAT_MODEL = "qwen2.5:1.5b"
 NO_MEMORY_ANSWER = (
@@ -31,6 +33,7 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
     allow_empty_context=True is only for experiments: call the model
     with an empty memory list instead of returning a fixed fallback.
     """
+    question = validate_text(question, "Question", 4000)
     if not question.strip() or (not memories and not allow_empty_context):
         return NO_MEMORY_ANSWER
 
@@ -50,6 +53,7 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
         + json.dumps(records, ensure_ascii=False)
     )
 
+    validate_text(prompt, "Answer prompt", 12000)
     request_body = {
         "model": model,
         "stream": False,
@@ -74,8 +78,4 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
     with urllib.request.urlopen(request, timeout=180) as response:
         result = json.load(response)
 
-    content = result.get("message", {}).get("content", "").strip()
-    if not content:
-        raise ValueError("The local model returned an empty answer.")
-
-    return content
+    return chat_content(result)

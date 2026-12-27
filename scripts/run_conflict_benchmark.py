@@ -21,13 +21,20 @@ DEFAULT_CASES = ROOT / "benchmarks" / "conflict_cases.json"
 
 
 def load_cases(path=DEFAULT_CASES):
-    cases = json.loads(Path(path).read_text(encoding="utf-8"))["cases"]
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Benchmark must contain a JSON object.")
+    cases = data.get("cases")
     if not isinstance(cases, list) or not cases:
         raise ValueError("Benchmark requires a nonempty list of cases.")
     required = {"id", "expected", "topic", "old_fact", "new_fact"}
+    seen = set()
     for case in cases:
-        if not isinstance(case, dict) or not required.issubset(case):
+        if not isinstance(case, dict) or not all(isinstance(case.get(field), str) and case[field].strip() for field in required):
             raise ValueError("Each case needs id, expected, topic, old_fact, new_fact.")
+        if case["id"] in seen:
+            raise ValueError("Repeated benchmark case ID: " + case["id"])
+        seen.add(case["id"])
         if case["expected"] not in RELATIONS:
             raise ValueError(f"Unsupported label in {case['id']}.")
     return cases

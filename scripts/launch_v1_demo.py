@@ -32,9 +32,10 @@ def launch(port=8501, runner=subprocess.run):
         # MEMORYLAB_DB_PATH in their shell. Never launch on the live DB.
         env["MEMORYLAB_DB_PATH"] = str(database)
         env["MEMORYLAB_DEMO_MODE"] = "1"
+        env["MEMORYLAB_DEMO_DIR"] = str(Path(directory).resolve())
         command = [
             sys.executable, "-m", "streamlit", "run", str(ROOT / "app.py"),
-            "--server.port", str(port),
+            "--server.port", str(port), "--server.address", "127.0.0.1",
         ]
         print("Opening isolated MemoryLab demo on port", port, flush=True)
         print("Temporary demo database:", database, flush=True)

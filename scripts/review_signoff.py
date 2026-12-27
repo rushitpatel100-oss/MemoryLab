@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from scripts.auto_review_holdout_v2 import OUTPUT as AI_OUTPUT
-from scripts.review_eval_cases import save_review
+from scripts.review_persistence import ReviewDocument, read_review_document, save_review_document
 from scripts.review_holdout_v2 import (
     ACTIONS_FOR_LABEL, consistency_warnings, load_local_cases,
 )
@@ -37,7 +37,8 @@ def load_ai_drafts(path=AI_OUTPUT, cases=None, digest=None):
     content = json.loads(raw)
     ids = {c["id"] for c in cases}
     if (
-        content.get("dataset_sha256") != digest
+        not isinstance(content, dict)
+        or content.get("dataset_sha256") != digest
         or content.get("reviewer_type") != "automated_llm_not_human"
         or content.get("independent_ground_truth") is not False
         or not isinstance(content.get("judge_model"), str)
@@ -53,12 +54,14 @@ def load_ai_drafts(path=AI_OUTPUT, cases=None, digest=None):
     for cid, item in answers.items():
         if (not isinstance(item, dict)
             or item.get("reviewer_type") != "automated_llm_not_human"
+            or not isinstance(item.get("provisional_label"), str)
             or item.get("provisional_label") not in LABELS
             or not isinstance(item.get("reason"), str)
             or not item["reason"].strip()
             or not isinstance(item.get("axes"), dict)
             or set(item["axes"]) != set(AXES)
-            or any(item["axes"][k] not in EVIDENCE for k in AXES)
+            or any(not isinstance(item["axes"][k], str) or item["axes"][k] not in EVIDENCE for k in AXES)
+            or not isinstance(item.get("model_storage_action"), str)
             or item.get("model_storage_action") not in ACTIONS
             or item.get("triage") not in ("draft", "needs_review")):
             raise ValueError("Invalid AI draft for " + cid)
@@ -75,16 +78,17 @@ def draft_decision(ai_item):
 
 
 def validate_decision(decision):
-    if not isinstance(decision, dict) or decision.get("label") not in LABELS:
+    if (not isinstance(decision, dict) or not isinstance(decision.get("label"), str)
+            or decision["label"] not in LABELS):
         raise ValueError("Choose a supported relationship.")
     if not isinstance(decision.get("reason"), str) or not decision["reason"].strip():
         raise ValueError("A clear explanation is required.")
     axes = decision.get("axes")
     if not isinstance(axes, dict) or set(axes) != set(AXES):
         raise ValueError("All four evidence checks are required.")
-    if any(axes[k] not in EVIDENCE for k in AXES):
+    if any(not isinstance(axes[k], str) or axes[k] not in EVIDENCE for k in AXES):
         raise ValueError("Evidence must be yes, no or unknown.")
-    if decision.get("storage_action") not in ACTIONS:
+    if not isinstance(decision.get("storage_action"), str) or decision["storage_action"] not in ACTIONS:
         raise ValueError("Choose a valid storage action.")
     problems = consistency_warnings(decision)
     if problems:
@@ -92,7 +96,7 @@ def validate_decision(decision):
 
 
 def empty_signoff(digest, ai_sha, model):
-    return {
+    return ReviewDocument({
         "version": 1,
         "method": "AI-first, human-reviewed",
         "independently_human_labelled": False,
@@ -101,14 +105,14 @@ def empty_signoff(digest, ai_sha, model):
         "model": model,
         "decisions": {},
         "audit": [],
-    }
+    })
 
 
 def load_signoff(path, digest, ai_sha, model, ids):
     path = Path(path)
     if not path.exists():
         return empty_signoff(digest, ai_sha, model)
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = read_review_document(path)
     if (data.get("version") != 1
         or data.get("method") != "AI-first, human-reviewed"
         or data.get("independently_human_labelled") is not False
@@ -125,9 +129,9 @@ def load_signoff(path, digest, ai_sha, model, ids):
         or not isinstance(data.get("audit"), list)):
         raise ValueError("Signoff file has invalid content.")
     for cid, record in decisions.items():
-        if record.get("method") not in ("individual", "corrected", "bulk_attested"):
+        if not isinstance(record, dict) or record.get("method") not in ("individual", "corrected", "bulk_attested"):
             raise ValueError("Unknown review method in " + cid)
-        validate_decision(record["final"])
+        validate_decision(record.get("final"))
     return data
 
 
@@ -270,4 +274,4 @@ def write_report(cases, ai, signoff, folder=REPORT_DIR):
 
 
 def save_signoff(data, path=SIGNOFF_FILE):
-    save_review(data, path)
+    save_review_document(data, path)

@@ -5,6 +5,8 @@ Research-only suggestions: no database writes, no automated supersession.
 import json
 import urllib.request
 
+from model_validation import chat_content, validate_text
+
 from memory_conflicts import CHAT_URL, MODEL
 from memory_text import is_same_stored_fact
 
@@ -55,6 +57,7 @@ def call_local_json(system_prompt, facts):
         ],
         "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 160},
     }
+    validate_text(request_data["messages"][1]["content"], "Conflict review prompt", 12000)
     req = urllib.request.Request(
         CHAT_URL,
         data=json.dumps(request_data).encode("utf-8"),
@@ -62,11 +65,10 @@ def call_local_json(system_prompt, facts):
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=180) as response:
-        response_data = json.load(response)
-    try:
-        output = json.loads(response_data["message"]["content"])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ValueError("Ollama did not return valid JSON") from exc
+        try:
+            output = json.loads(chat_content(json.load(response)))
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Ollama did not return valid JSON") from exc
     if not isinstance(output, dict):
         raise ValueError("Ollama returned JSON that was not an object")
     return output

@@ -13,6 +13,8 @@ current answer_generator in production without further evaluation.
 import json
 import urllib.request
 
+from model_validation import chat_content, validate_text
+
 from answer_generator import (
     DEFAULT_CHAT_MODEL, NO_MEMORY_ANSWER, OLLAMA_CHAT_URL,
 )
@@ -104,16 +106,16 @@ def generate_extractive_answer(question, memories, model=DEFAULT_CHAT_MODEL,
             }, ensure_ascii=False)},
         ],
     }
+    validate_text(body["messages"][1]["content"], "Evidence prompt", 12000)
     req = urllib.request.Request(
         chat_url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST"
     )
     with urllib.request.urlopen(req, timeout=180) as response:
-        raw = json.load(response)
-    try:
-        parsed = json.loads(raw["message"]["content"])
-    except (TypeError, ValueError, KeyError):
-        return NO_MEMORY_ANSWER
+        try:
+            parsed = json.loads(chat_content(json.load(response)))
+        except (TypeError, ValueError, KeyError):
+            return NO_MEMORY_ANSWER
     extraction = validate_extraction(parsed, memories)
     if extraction is None:
         return NO_MEMORY_ANSWER

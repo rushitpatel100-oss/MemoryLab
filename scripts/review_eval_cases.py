@@ -34,6 +34,8 @@ RUBRIC = (
 def load_cases(path=CASES_FILE):
     raw = Path(path).read_bytes()
     data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("Case file must contain a JSON object.")
     cases = data.get("cases")
     if not isinstance(cases, list) or not cases:
         raise ValueError("Case file must contain a nonempty cases list.")
@@ -71,6 +73,8 @@ def load_review(path, digest, case_ids):
     if not path.exists():
         return empty_review(digest)
     saved = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(saved, dict):
+        raise ValueError("Review file must contain a JSON object.")
     if saved.get("dataset_sha256") != digest:
         raise ValueError("The case file changed; existing labels were not overwritten.")
     answers = saved.get("answers")

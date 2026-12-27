@@ -38,6 +38,7 @@ SCHEMA = (
 REQUIRED = (
     "app.py", "requirements.txt", "memory_store.py",
     "memory_review_safety.py", "answer_generator.py",
+    "runtime_config.py", ".env.example",
     "semantic_search.py", "tests", "README.md",
     "docs/experiment_021_results.md", "docs/v1_release_gate.md",
 )
@@ -70,6 +71,8 @@ def guarded_baseline_ui(root=ROOT):
         "disabled=bool(baseline_existing) and not baseline_confirmed",
         "or demo_bulk_overwrite_blocked,",
         "ISOLATED DEMO SAFEGUARD",
+        "baseline_review_key(topic, fact, baseline_ids)",
+        "topic, fact, baseline_ids, confirmed=baseline_confirmed",
         "new_id = save_reviewed_memory(",
     )
     missing = [value for value in required if value not in code]
@@ -147,6 +150,8 @@ def local_ollama_model_check():
             data = json.load(response)
     except (OSError, ValueError, TypeError) as error:
         return False, "Local Ollama did not respond: " + str(error)
+    if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+        return False, "Local Ollama returned an invalid model list."
     names = {
         item.get("name", "").casefold()
         for item in data.get("models", [])
@@ -154,7 +159,7 @@ def local_ollama_model_check():
     }
     needed = {
         "qwen2.5:1.5b": any(n == "qwen2.5:1.5b" for n in names),
-        "all-minilm": any(n.startswith("all-minilm") for n in names),
+        "all-minilm": bool({"all-minilm", "all-minilm:latest"} & names),
     }
     missing = [name for name, present in needed.items() if not present]
     if missing:

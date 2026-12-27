@@ -31,8 +31,8 @@ st.info(
     "human-labelled benchmark. It does not change any saved SQLite memories."
 )
 
-cases, digest = load_local_cases()
 try:
+    cases, digest = load_local_cases()
     ai, source_sha = load_ai_drafts(cases=cases, digest=digest)
 except FileNotFoundError:
     st.warning("The AI draft file is missing. Run this from the project folder first:")
@@ -95,13 +95,17 @@ if st.button("Approve all remaining unflagged cases"):
     if not attested:
         st.warning("Please read the report and tick the confirmation box first.")
     else:
-        approved = approve_unflagged(
-            signoff, ai, [case["id"] for case in cases], attested=True
-        )
-        if approved:
-            save_signoff(signoff)
-        st.success("Approved " + str(approved) + " unchanged AI drafts.")
-        st.rerun()
+        try:
+            approved = approve_unflagged(
+                signoff, ai, [case["id"] for case in cases], attested=True
+            )
+            if approved:
+                save_signoff(signoff)
+        except (ValueError, OSError) as error:
+            st.error("Not saved: " + str(error))
+        else:
+            st.success("Approved " + str(approved) + " unchanged AI drafts.")
+            st.rerun()
 
 st.subheader("Review or correct an individual case")
 ordered_cases = sorted(
@@ -195,8 +199,12 @@ else:
         mime="text/markdown",
     )
     if st.button("Also save a versioned Markdown report in results/raw"):
-        path = write_report(cases, ai, signoff)
-        st.success("Report saved locally: " + str(path))
+        try:
+            path = write_report(cases, ai, signoff)
+        except (ValueError, OSError) as error:
+            st.error("Report not saved: " + str(error))
+        else:
+            st.success("Report saved locally: " + str(path))
 st.caption(
     "The initial AI drafts, Reviewer A/B files, old experiments and "
     "SQLite memories are never overwritten by this dashboard."

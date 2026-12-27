@@ -5,6 +5,8 @@ Facts are untrusted data; suggestions never modify stored memories.
 import json
 import urllib.request
 
+from model_validation import chat_content, validate_text
+
 from memory_text import is_same_stored_fact
 
 CHAT_URL = "http://localhost:11434/api/chat"
@@ -65,14 +67,17 @@ def classify_pair(old, new_topic, new_fact):
             }, ensure_ascii=False)},
         ],
     }
+    validate_text(body["messages"][1]["content"], "Conflict review prompt", 12000)
     request = urllib.request.Request(
         CHAT_URL, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"}, method="POST"
     )
     with urllib.request.urlopen(request, timeout=180) as response:
-        result = json.load(response)
+        try:
+            data = json.loads(chat_content(json.load(response)))
+        except (ValueError, TypeError):
+            data = None
     try:
-        data = json.loads(result["message"]["content"])
         if not isinstance(data, dict):
             raise ValueError("Expected object")
         relation, reason = data.get("relation"), data.get("reason")
