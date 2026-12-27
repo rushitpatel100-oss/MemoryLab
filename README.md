@@ -14,7 +14,9 @@ The original public [V1.0 release](https://github.com/rushitpatel100-oss/MemoryL
 - **Evaluation Studio:** compare retrieval methods and up to two answer-model tags, inspect case-level errors and evidence, record human judgments, compare earlier runs, and export JSON, CSV or HTML.
 - **Repeatable QA:** isolated fictional demos, offline regression tests, Streamlit AppTest and Chromium browser checks, database migration tests, and a synthetic scaling benchmark.
 
-Use **Section 7: Smart Memory Review** for selective memory changes. Section 1 is a deliberately destructive research baseline with confirmation safeguards; in the isolated demo it cannot overwrite existing topics.
+Use **Memories → Add or update (Smart Memory Review)** for selective changes. Manual review is the safe offline default; all three original AI-assisted classification methods remain available. **Experiments → Research baseline** is the deliberately destructive baseline with confirmation safeguards; in an isolated demo it cannot overwrite existing topics.
+
+The sidebar separates **Memories**, **Ask**, **Evaluation Studio**, and **Experiments**. The interface supports native light and dark themes, responsive cards, persistent search results, actionable error and empty states, and browser-tested navigation.
 
 ## Tech stack and architecture
 
@@ -63,7 +65,7 @@ python -m pip install -r requirements.txt
 python -m scripts.launch_v1_demo
 ~~~
 
-Verify the **ISOLATED DEMO MODE** banner. The launcher creates a disposable SQLite database and cleans it up when the app closes. If port 8501 is occupied, specify an available port with `--port 8505`. Use fictional test data. The sidebar page menu opens Evaluation Studio.
+Verify the **ISOLATED DEMO MODE** banner. The launcher creates a disposable SQLite database and cleans it up when the app closes. If port 8501 is occupied, specify an available port with `--port 8505`. Use fictional test data. Use the sidebar to navigate between workspaces. On mobile, open the sidebar using the menu control.
 
 ### Enable local AI
 
@@ -105,7 +107,7 @@ python -m playwright install chromium
 python -m unittest discover -s tests_e2e -v
 ~~~
 
-The CI workflow covers Linux, macOS and Windows, Python 3.11/3.12, package checks, compilation, migration and regression tests, plus Chromium on Linux. Direct dependencies are pinned; CI records the resolved installed versions as artifacts. The workflow does not require Ollama or model downloads.
+The CI workflow covers Linux, macOS and Windows, Python 3.11/3.12, package checks, compilation, migration and regression tests, plus Chromium on Linux at desktop and mobile viewport sizes. The browser workflow archives fictional UI screenshots for inspection. Direct dependencies are pinned; CI records the resolved installed versions as artifacts. The workflow does not require Ollama or model downloads.
 
 ## Evaluation and results
 
@@ -136,6 +138,7 @@ These small, curated examples are not independent model accuracy, and the 32 cra
 
 | Resource | Purpose |
 |---|---|
+| [Workspace UI guide](docs/ui_workspace.md) | Navigation, responsive design and browser checks |
 | [Upgrade notes](docs/upgrade_v2.md) | Configuration, migration, tests, cache and studio |
 | [Reliability improvements](docs/upgrade_phase1.md) | Phase 1 fixes and verification |
 | [Windows quickstart](docs/windows_quickstart.md) | Local installation and troubleshooting |

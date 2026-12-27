@@ -1,0 +1,83 @@
+/* MemoryLab native-widget design system. Theme colors are set in config.toml.
+   Layout rules are intentionally scoped to the main content and native widgets. */
+[data-testid="stMainBlockContainer"] {
+  max-width: 78rem;
+  padding-top: clamp(1.1rem, 3vw, 2.6rem);
+  padding-bottom: 5rem;
+}
+[data-testid="stMainBlockContainer"] h1 {
+  font-size: clamp(1.85rem, 3vw, 2.7rem);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  font-weight: 720;
+}
+[data-testid="stMainBlockContainer"] h2 {
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+[data-testid="stMainBlockContainer"] h3 {
+  font-size: 1.12rem;
+  line-height: 1.4;
+  letter-spacing: -0.012em;
+}
+[data-testid="stCaptionContainer"] p {
+  color: inherit;
+  opacity: 1;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+[data-testid="stText"] {
+  font-family: inherit;
+}
+[data-testid="stText"] pre, [data-testid="stText"] p, [data-testid="stText"] div {
+  font-family: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] {
+  gap: 0.95rem;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stMetricValue"] {
+  font-variant-numeric: tabular-nums;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stMetricLabel"] {
+  overflow-wrap: anywhere;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stColumn"] {
+  min-width: 0;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stButton"] button,
+[data-testid="stMainBlockContainer"] [data-testid="stDownloadButton"] button,
+[data-testid="stMainBlockContainer"] [data-testid="stFormSubmitButton"] button {
+  min-height: 44px;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [role="tablist"] {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+[data-testid="stMainBlockContainer"] [data-testid="stTabs"] [role="tab"] {
+  min-height: 44px;
+  white-space: nowrap;
+}
+/* Preserve native color/focus indicators; never remove an outline. */
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] {
+    padding-inline: 1rem;
+    padding-top: 1.25rem;
+  }
+  [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+  [data-testid="stMainBlockContainer"] [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  [data-testid="stMainBlockContainer"] [data-testid="stMetricValue"] {
+    font-size: 1.65rem;
+  }
+}

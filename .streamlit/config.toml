@@ -1,2 +1,35 @@
 [server]
 address = "127.0.0.1"
+
+[theme]
+font = "sans-serif"
+baseRadius = "0.65rem"
+buttonRadius = "0.5rem"
+showWidgetBorder = true
+showSidebarBorder = true
+
+[theme.light]
+primaryColor = "#116B61"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F4F5"
+textColor = "#1A2A33"
+borderColor = "#73838D"
+linkColor = "#116B61"
+dataframeHeaderBackgroundColor = "#E7EEF0"
+
+[theme.light.sidebar]
+backgroundColor = "#F5F8F8"
+secondaryBackgroundColor = "#E8F0F0"
+
+[theme.dark]
+primaryColor = "#187B70"
+backgroundColor = "#101B24"
+secondaryBackgroundColor = "#1D2B36"
+textColor = "#E7F0F4"
+borderColor = "#8296A3"
+linkColor = "#83DACD"
+dataframeHeaderBackgroundColor = "#273946"
+
+[theme.dark.sidebar]
+backgroundColor = "#14212B"
+secondaryBackgroundColor = "#243541"

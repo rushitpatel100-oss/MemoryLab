@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 class ResearchBaselineUIReleaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.source = (ROOT / "app.py").read_text(encoding="utf-8")
+        cls.source = "\n".join((ROOT / "ui" / name).read_text(encoding="utf-8")
+                               for name in ("experiments.py", "memory_review_ui.py"))
 
     def test_baseline_states_it_is_destructive(self):
         self.assertIn("research baseline REPLACES ALL", self.source)

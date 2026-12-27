@@ -53,12 +53,13 @@ class IsolatedDemoTests(unittest.TestCase):
         self.assertFalse(folders[0].exists())
 
     def test_app_respects_demo_database_for_all_writes(self):
-        src = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn("config = load_runtime_config()", src)
-        self.assertIn("DB_NAME = config.db_path", src)
-        self.assertIn("setup_database(DB_NAME)", src)
-        self.assertIn("db_path=DB_NAME,", src)
-        self.assertIn("partial(search_memories, db_path=DB_NAME)", src)
+        shared = (ROOT / "ui/shared.py").read_text(encoding="utf-8")
+        self.assertIn("config = load_runtime_config()", shared)
+        self.assertIn("setup_database(config.db_path)", shared)
+        self.assertIn("return self.config.db_path", shared)
+        for name in ("memory_review_ui.py", "experiments.py"):
+            src = (ROOT / "ui" / name).read_text(encoding="utf-8")
+            self.assertIn("db_path=ctx.db_path", src)
 
     def test_no_real_database_string_in_launcher(self):
         src = (ROOT / "scripts" / "launch_v1_demo.py").read_text(encoding="utf-8")

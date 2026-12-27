@@ -40,6 +40,7 @@ REQUIRED = (
     "memory_review_safety.py", "answer_generator.py",
     "runtime_config.py", ".env.example",
     "semantic_search.py", "tests", "README.md",
+    "ui/shared.py", "ui/styles.css", "ui/memory_review_ui.py", "ui/experiments.py",
     "docs/experiment_021_results.md", "docs/v1_release_gate.md",
 )
 
@@ -62,10 +63,10 @@ def privacy_exclusions(root=ROOT):
 
 
 def guarded_baseline_ui(root=ROOT):
-    path = Path(root) / "app.py"
-    if not path.exists():
-        return False, "app.py missing."
-    code = path.read_text(encoding="utf-8")
+    paths = [Path(root) / "ui" / name for name in ("experiments.py", "memory_review_ui.py")]
+    if not all(path.exists() for path in paths):
+        return False, "Research or reviewed-memory UI missing."
+    code = "\n".join(path.read_text(encoding="utf-8") for path in paths)
     required = (
         "if baseline_existing:", "baseline_confirmed = st.checkbox(",
         "disabled=bool(baseline_existing) and not baseline_confirmed",

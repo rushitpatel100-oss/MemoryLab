@@ -8,6 +8,8 @@ approval methods, and revisions are saved in a different local file.
 """
 import streamlit as st
 
+from ui.shared import apply_style, error_feedback
+
 from scripts.review_holdout_v2 import load_local_cases
 from scripts.review_signoff import (
     SIGNOFF_FILE, approve_one, approve_unflagged, draft_decision,
@@ -21,7 +23,8 @@ AXIS_OPTIONS = ("yes", "no", "unknown")
 
 st.set_page_config(page_title="MemoryLab — Review AI Drafts", page_icon="🧠",
                    layout="wide")
-st.title("MemoryLab — Review AI-generated memory labels")
+apply_style()
+st.title("Review AI-generated memory labels")
 st.caption(
     "AI drafts first → human edits or approvals → transparent final report. "
     "No data is sent to a cloud service by this dashboard."
@@ -32,8 +35,9 @@ st.info(
 )
 
 try:
-    cases, digest = load_local_cases()
-    ai, source_sha = load_ai_drafts(cases=cases, digest=digest)
+    with st.spinner("Loading AI draft and benchmark cases…"):
+        cases, digest = load_local_cases()
+        ai, source_sha = load_ai_drafts(cases=cases, digest=digest)
 except FileNotFoundError:
     st.warning("The AI draft file is missing. Run this from the project folder first:")
     st.code("python -m scripts.auto_review_holdout_v2", language="text")
@@ -56,12 +60,16 @@ except (ValueError, OSError) as error:
     )
     st.stop()
 
+flash = st.session_state.pop("review_saved_message", None)
+if flash:
+    st.success(flash)
+
 stats = review_stats(signoff, cases)
 a, b, c, d = st.columns(4)
-a.metric("Cases", stats["total"])
-b.metric("Approved", stats["approved"])
-c.metric("Remaining", stats["remaining"])
-d.metric("Human edits", stats["corrected"])
+a.metric("Cases", stats["total"], border=True)
+b.metric("Approved", stats["approved"], border=True)
+c.metric("Remaining", stats["remaining"], border=True)
+d.metric("Human edits", stats["corrected"], border=True)
 st.caption("AI judge: " + ai["judge_model"])
 
 st.subheader("Full draft report")
@@ -102,9 +110,9 @@ if st.button("Approve all remaining unflagged cases"):
             if approved:
                 save_signoff(signoff)
         except (ValueError, OSError) as error:
-            st.error("Not saved: " + str(error))
+            error_feedback("Review not saved.", error, "Check the review and reload if another session changed the saved file.")
         else:
-            st.success("Approved " + str(approved) + " unchanged AI drafts.")
+            st.session_state["review_saved_message"] = "Approved " + str(approved) + " unchanged AI drafts."
             st.rerun()
 
 st.subheader("Review or correct an individual case")
@@ -130,10 +138,13 @@ machine = ai["answers"][selected]
 current = signoff["decisions"].get(selected)
 form_data = current["final"] if current else draft_decision(machine)
 
-st.markdown("**Old memory:** " + case["old_fact"])
-st.markdown("**New memory:** " + case["new_fact"])
-st.markdown("**AI suggestion:** " + machine["provisional_label"])
-st.markdown("**AI explanation:** " + machine["reason"])
+with st.container(border=True):
+    st.markdown("**Old memory**")
+    st.text(case["old_fact"])
+    st.markdown("**New memory**")
+    st.text(case["new_fact"])
+    st.markdown("**AI suggestion**")
+    st.text(machine["provisional_label"] + " — " + machine["reason"])
 if machine.get("flags"):
     st.warning("AI warnings: " + " | ".join(machine["flags"]))
 if current:
@@ -167,7 +178,7 @@ with st.form("review_" + selected):
         "Recommended storage action (never executed)",
         ACTIONS, index=ACTIONS.index(form_data["storage_action"])
     )
-    submitted = st.form_submit_button("Save and approve this case")
+    submitted = st.form_submit_button("Save and approve this case", type="primary")
 if submitted:
     entry = {
         "label": label, "reason": reason.strip(),
@@ -177,9 +188,9 @@ if submitted:
         approve_one(signoff, selected, entry, machine)
         save_signoff(signoff)
     except (ValueError, OSError) as error:
-        st.error("Not saved: " + str(error))
+        error_feedback("Review not saved.", error, "Check the review and reload if another session changed the saved file.")
     else:
-        st.success("Saved your decision for " + selected + ".")
+        st.session_state["review_saved_message"] = "Saved your decision for " + selected + "."
         st.rerun()
 
 st.subheader("Final report")
