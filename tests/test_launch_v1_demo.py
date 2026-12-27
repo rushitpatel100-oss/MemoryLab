@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.launch_v1_demo import ROOT, launch
+from runtime_config import load_runtime_config
 
 
 class IsolatedDemoTests(unittest.TestCase):
@@ -21,6 +22,10 @@ class IsolatedDemoTests(unittest.TestCase):
             self.assertEqual(cwd, str(ROOT))
             self.assertIn(str(ROOT / "app.py"), command)
             self.assertIn("--server.port", command)
+            self.assertEqual(command[command.index("--server.address") + 1], "127.0.0.1")
+            config = load_runtime_config(env)
+            self.assertTrue(config.demo_mode)
+            self.assertEqual(config.db_path, database.resolve())
             return SimpleNamespace(returncode=0)
         self.assertEqual(launch(port=8502, runner=runner), 0)
         self.assertEqual(len(snapshots), 1)
@@ -49,10 +54,11 @@ class IsolatedDemoTests(unittest.TestCase):
 
     def test_app_respects_demo_database_for_all_writes(self):
         src = (ROOT / "app.py").read_text(encoding="utf-8")
-        self.assertIn('DB_NAME = os.environ.get("MEMORYLAB_DB_PATH", "memorylab.db")', src)
-        self.assertIn("MEMORYLAB_DEMO_MODE", src)
+        self.assertIn("config = load_runtime_config()", src)
+        self.assertIn("DB_NAME = config.db_path", src)
+        self.assertIn("setup_database(DB_NAME)", src)
         self.assertIn("db_path=DB_NAME,", src)
-        self.assertIn("sqlite3.connect(DB_NAME)", src)
+        self.assertIn("partial(search_memories, db_path=DB_NAME)", src)
 
     def test_no_real_database_string_in_launcher(self):
         src = (ROOT / "scripts" / "launch_v1_demo.py").read_text(encoding="utf-8")

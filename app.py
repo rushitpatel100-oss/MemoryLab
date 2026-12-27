@@ -1,122 +1,56 @@
-import hashlib
 import json
-import os
+import re
 import sqlite3
-from contextlib import closing
-from datetime import datetime, timezone
+from functools import partial
 
 import streamlit as st
 
-DB_NAME = os.environ.get("MEMORYLAB_DB_PATH", "memorylab.db")
-
-
-def connect():
-    """Open a connection to the local SQLite memory database."""
-    return sqlite3.connect(DB_NAME)
-
-
-def setup_database():
-    """Create the memory table when the app runs for the first time."""
-    with closing(connect()) as conn, conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS memories (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                topic TEXT NOT NULL,
-                fact TEXT NOT NULL,
-                created_at TEXT NOT NULL,
-                active INTEGER NOT NULL DEFAULT 1
-            )
-        """)
-
-
-def save_memory(topic, fact):
-    """Save a memory and supersede earlier facts with the same topic."""
-    topic = topic.strip().lower()
-    fact = fact.strip()
-
-    if not topic or not fact:
-        return False
-
-    timestamp = datetime.now(timezone.utc).isoformat()
-
-    with closing(connect()) as conn, conn:
-        # Fail closed on demo baseline overwrites, inside a SQLite write
-        # transaction. This protects against stale Streamlit UI state and
-        # accidental checkbox/button interactions.
-        if os.environ.get("MEMORYLAB_DEMO_MODE") == "1":
-            conn.execute("BEGIN IMMEDIATE")
-            existing_count = conn.execute(
-                "SELECT COUNT(*) FROM memories WHERE active=1 AND topic=?",
-                (topic,),
-            ).fetchone()[0]
-            if existing_count:
-                return False
-        conn.execute(
-            "UPDATE memories SET active = 0 WHERE topic = ?",
-            (topic,)
-        )
-        conn.execute(
-            """
-            INSERT INTO memories (topic, fact, created_at)
-            VALUES (?, ?, ?)
-            """,
-            (topic, fact, timestamp)
-        )
-
-    return True
-
-
-def search_memories(topic):
-    """Find active memories by topic, or list all active memories."""
-    topic = topic.strip().lower()
-
-    with closing(connect()) as conn, conn:
-        conn.row_factory = sqlite3.Row
-
-        if topic:
-            results = conn.execute(
-                """
-                SELECT * FROM memories
-                WHERE active = 1 AND topic LIKE ?
-                ORDER BY id DESC
-                """,
-                (f"%{topic}%",)
-            ).fetchall()
-        else:
-            results = conn.execute(
-                """
-                SELECT * FROM memories
-                WHERE active = 1
-                ORDER BY id DESC
-                """
-            ).fetchall()
-
-    return [dict(row) for row in results]
-
-
-def get_history():
-    """Show both active and superseded memories."""
-    with closing(connect()) as conn, conn:
-        conn.row_factory = sqlite3.Row
-        results = conn.execute(
-            "SELECT * FROM memories ORDER BY id DESC"
-        ).fetchall()
-
-    return [dict(row) for row in results]
-
+from memory_store import (
+    active_topic_memories, get_history, save_baseline_memory,
+    save_reviewed_memory, search_memories, setup_database,
+)
+from memory_text import normalize_topic, is_same_stored_fact
+from memory_review import baseline_review_key, prepare_review_items
+from runtime_config import load_runtime_config
+from ollama_client import OllamaClient
+from retrieval_service import EmbeddingCache, RetrievalService
 
 st.set_page_config(
     page_title="MemoryLab",
     page_icon="🧠",
-    layout="centered"
+    layout="wide"
 )
 
-setup_database()
+try:
+    config = load_runtime_config()
+    DB_NAME = config.db_path
+    setup_database(DB_NAME)
+    client = OllamaClient(config.ollama)
+    retrieval = RetrievalService(client, cache=EmbeddingCache(DB_NAME), settings=config.retrieval)
+except (OSError, ValueError, sqlite3.Error) as error:
+    st.error(f"Cannot open the memory database: {error}")
+    st.info("Check your database path and permissions. Back up existing data before changing its schema.")
+    st.stop()
+
+# Bind every storage operation to the validated database for this session.
+search_memories = partial(search_memories, db_path=DB_NAME)
+get_history = partial(get_history, db_path=DB_NAME)
+active_topic_memories = partial(active_topic_memories, db_path=DB_NAME)
+
+
+def read_memories(reader, *args):
+    """Stop this rerun on a storage error rather than treating failure as empty data."""
+    try:
+        return reader(*args)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        st.error(f"Could not read memories: {exc}")
+        st.stop()
 
 st.title("🧠 MemoryLab")
-st.write("An experimental adaptive AI memory system")
+st.caption("Local memory, evidence-grounded answers and human-controlled updates.")
+st.sidebar.caption("Memory workspace · Evaluation Studio is available in the page menu.")
 
-if os.environ.get("MEMORYLAB_DEMO_MODE") == "1":
+if config.demo_mode:
     st.info(
         "ISOLATED DEMO MODE: Your test facts are saved only in a temporary "
         "SQLite database and removed when the demo launcher closes. "
@@ -143,17 +77,11 @@ fact = st.text_area(
 # A strong UI confirmation protects against accidentally overwriting ALL
 # active facts under the topic. The baseline itself stays available for
 # reproducible research and is not the recommended human-review path.
-baseline_existing = 0
-if topic.strip():
-    with closing(connect()) as conn:
-        baseline_existing = conn.execute(
-            "SELECT COUNT(*) FROM memories WHERE active=1 AND topic=?",
-            (topic.strip().lower(),),
-        ).fetchone()[0]
-
-demo_bulk_overwrite_blocked = (
-    os.environ.get("MEMORYLAB_DEMO_MODE") == "1" and bool(baseline_existing)
-)
+baseline_ids = [
+    row["id"] for row in read_memories(active_topic_memories, topic)
+] if normalize_topic(topic) else []
+baseline_existing = len(baseline_ids)
+demo_bulk_overwrite_blocked = config.demo_mode and bool(baseline_existing)
 baseline_confirmed = True
 if baseline_existing:
     st.error(
@@ -166,9 +94,7 @@ if baseline_existing:
             "existing topics in this demo, even after acknowledgement. "
             "Use Section 7: Smart Memory Review to update selected facts."
         )
-    confirmation_key = hashlib.sha256(
-        (topic.strip().lower() + "\\0" + fact.strip()).encode("utf-8")
-    ).hexdigest()[:16]
+    confirmation_key = baseline_review_key(topic, fact, baseline_ids)
     baseline_confirmed = st.checkbox(
         "I understand this baseline supersedes EVERY active fact in this "
         "topic, rather than only the facts I select.",
@@ -179,13 +105,15 @@ if st.button(
     # Python evaluates 'and' before 'or': either check can disable saving.
     disabled=bool(baseline_existing) and not baseline_confirmed or demo_bulk_overwrite_blocked,
 ):
-    if save_memory(topic, fact):
-        st.success("Baseline memory saved. Review the memory history to see updates.")
-    else:
-        st.warning(
-            "Memory was not saved. The isolated demo cannot bulk-replace "
-            "existing facts; check the topic and use Smart Memory Review."
+    try:
+        save_baseline_memory(
+            topic, fact, baseline_ids, confirmed=baseline_confirmed,
+            demo_mode=config.demo_mode, db_path=DB_NAME,
         )
+    except (ValueError, OSError, sqlite3.Error) as error:
+        st.error(f"Memory was not saved: {error}")
+    else:
+        st.success("Baseline memory saved. Review the memory history to see updates.")
 
 st.divider()
 
@@ -197,7 +125,7 @@ query = st.text_input(
 )
 
 if st.button("Search"):
-    results = search_memories(query)
+    results = read_memories(search_memories, query)
 
     if results:
         for memory in results:
@@ -210,7 +138,7 @@ st.divider()
 st.subheader("3. Memory history")
 
 if st.button("Show all memories"):
-    history = get_history()
+    history = read_memories(get_history)
 
     if not history:
         st.write("No memories saved yet.")
@@ -223,53 +151,46 @@ if st.button("Show all memories"):
         )
 
 # Semantic search feature
-from semantic_search import find_similar
 
 st.divider()
 
-st.subheader("4. Semantic Memory Search")
+st.subheader("4. Memory search")
+st.caption("Hybrid combines semantic similarity and keyword overlap. Scores are ranking heuristics, not probabilities.")
+modes = ("hybrid", "semantic", "keyword")
+retrieval_mode = st.selectbox("Retrieval method", modes,
+                              index=modes.index(config.retrieval.mode), key="retrieval_mode")
+question = st.text_input("Ask a question", placeholder="What is my profession?")
 
-question = st.text_input(
-    "Ask a question",
-    placeholder="What is my profession?"
-)
+def show_retrieval_stats(result):
+    st.caption(f"{result.mode.title()} · {result.candidates} candidates · "
+               f"{result.cache_hits} cached · {result.embedded_memories} embedded · "
+               f"{result.elapsed_ms:.0f} ms")
+    if result.fallback_reason:
+        st.warning("Semantic search unavailable; using keyword search only: " + result.fallback_reason)
 
 if st.button("Find related memories"):
     if not question.strip():
         st.warning("Please enter a question.")
     else:
-        active_memories = search_memories("")
-
+        active_memories = read_memories(search_memories, "")
         if not active_memories:
-            st.warning("No active memories found.")
+            st.info("No active memories found.")
         else:
             try:
-                results = find_similar(
-                    question,
-                    active_memories
-                )
-
-                for result in results[:3]:
-                    memory = result["memory"]
-                    score = result["similarity"]
-
-                    st.write(
-                        f"**{memory['fact']}**"
-                    )
-                    st.caption(
-                        f"Similarity score: {score:.3f}"
-                    )
-            except Exception as error:
-                st.error(
-                    f"Semantic search failed: {error}"
-                )
-                st.info(
-                    "Check that Ollama is running "
-                    "and all-minilm is installed."
-                )
+                with st.spinner("Searching local memories…"):
+                    result = retrieval.search(question, active_memories, mode=retrieval_mode, minimum_score=0)
+                show_retrieval_stats(result)
+                if not result.hits:
+                    st.info("No memories matched your question.")
+                for item in result.hits:
+                    st.write(item["memory"]["fact"])
+                    st.caption(f"[M{item['memory']['id']}] · Ranking score: {item['similarity']:.3f}")
+            except (ValueError, OSError, sqlite3.Error) as error:
+                st.error(f"Memory search failed: {error}")
+                st.info("Check local Ollama and your embedding model, or use keyword search.")
 
 # Grounded answer generation (Version 3)
-from answer_generator import generate_answer
+from answer_generator import NO_MEMORY_ANSWER, generate_answer
 
 st.divider()
 
@@ -289,7 +210,7 @@ minimum_score = st.slider(
     "Minimum memory similarity (experimental)",
     min_value=0.0,
     max_value=1.0,
-    value=0.25,
+    value=config.retrieval.minimum_score,
     step=0.05,
     help=(
         "Higher values exclude more memories. This is a heuristic "
@@ -301,7 +222,7 @@ if st.button("Generate answer from memory"):
     if not answer_question.strip():
         st.warning("Please enter a question.")
     else:
-        active_memories = search_memories("")
+        active_memories = read_memories(search_memories, "")
 
         if not active_memories:
             st.info(
@@ -310,13 +231,10 @@ if st.button("Generate answer from memory"):
         else:
             try:
                 with st.spinner("Finding relevant memories..."):
-                    ranked = find_similar(
-                        answer_question, active_memories
-                    )
-                    selected = [
-                        item for item in ranked
-                        if item["similarity"] >= minimum_score
-                    ][:3]
+                    result = retrieval.search(answer_question, active_memories,
+                                              mode=retrieval_mode, minimum_score=minimum_score)
+                    selected = result.hits
+                show_retrieval_stats(result)
 
                 if not selected:
                     st.info(
@@ -325,13 +243,24 @@ if st.button("Generate answer from memory"):
                         "or lower the threshold."
                     )
                 else:
-                    with st.spinner("Generating with local Qwen..."):
+                    current = {m["id"]: m for m in read_memories(search_memories, "")}
+                    if any(current.get(item["memory"]["id"]) != item["memory"] for item in selected):
+                        st.warning("The selected memories changed. Search again before generating an answer.")
+                        st.stop()
+                    with st.spinner("Generating with local model..."):
                         answer = generate_answer(
                             answer_question,
                             [item["memory"] for item in selected],
+                            model=config.ollama.chat_model, client=client,
                         )
 
-                    st.write(answer)
+                    st.text(answer)
+                    cited_ids = {int(i) for i in re.findall(r"\[M(\d+)\]", answer, re.I)}
+                    evidence_ids = {item["memory"]["id"] for item in selected}
+                    if answer.strip().casefold() != NO_MEMORY_ANSWER.casefold() and (
+                        not cited_ids or not cited_ids.issubset(evidence_ids)
+                    ):
+                        st.warning("Citation check: missing or invalid memory IDs. Verify the answer against the evidence.")
 
                     with st.expander("See retrieved memory evidence"):
                         for item in selected:
@@ -347,9 +276,8 @@ if st.button("Generate answer from memory"):
             except Exception as error:
                 st.error(f"Answer generation failed: {error}")
                 st.info(
-                    "Check that Ollama is running and that both "
-                    "'all-minilm' and 'qwen2.5:1.5b' are installed "
-                    "(run 'ollama list' in Command Prompt)."
+                    f"Check Ollama and installed models: {config.ollama.embedding_model}, "
+                    f"{config.ollama.chat_model} (run ollama list)."
                 )
 
 # Controlled memory-impact pilot (Version 4, phase 1)
@@ -364,7 +292,7 @@ st.caption(
     "yet a learned retention policy or a formal research benchmark."
 )
 
-pilot_memories = search_memories("")
+pilot_memories = read_memories(search_memories, "")
 
 if not pilot_memories:
     st.info("Add a fictional test memory in section 1 to run this pilot.")
@@ -383,6 +311,7 @@ else:
     )
 
     if st.button("Run with/without-memory experiment"):
+        st.session_state.pop("memory_pilot_result", None)
         if not pilot_question.strip():
             st.warning("Enter a question to compare.")
         else:
@@ -390,14 +319,14 @@ else:
                 with st.spinner("Running two local Qwen calls..."):
                     st.session_state["memory_pilot_result"] = (
                         run_memory_comparison(
-                            pilot_question, pilot_memory
+                            pilot_question, pilot_memory, model=config.ollama.chat_model, client=client
                         )
                     )
             except Exception as error:
                 st.error(f"Experiment failed: {error}")
                 st.info(
                     "Confirm that Ollama is running and "
-                    "'qwen2.5:1.5b' is installed."
+                    f"{config.ollama.chat_model} is installed."
                 )
 
     pilot_result = st.session_state.get("memory_pilot_result")
@@ -446,9 +375,7 @@ else:
 
 # V4 Phase 2: human-reviewed memory conflict handling
 from memory_conflicts import classify_pair
-from memory_store import save_reviewed_memory
-from memory_text import is_same_stored_fact
-from memory_staged import classify_pair_staged
+from memory_staged import classify_pair_staged, call_local_json
 from replacement_gate import classify_pair_guarded
 from memory_review_safety import (
     duplicate_risk_signals, replacement_risk_signals,
@@ -460,13 +387,13 @@ st.caption(
     "MemoryLab detects repeat facts and Qwen suggests duplicate / "
     "replaces / coexists / uncertain. "
     "You decide before anything is changed. This pilot checks "
-    "only memories with the same exact topic."
+    "only memories with the same normalized topic."
 )
 
 smart_classifier = st.radio(
     "Classification method",
     ("Single-pass baseline", "Safety-gated experimental",
-     "Two-stage experimental"),
+     "Two-stage experimental", "Manual review (no model)"),
     horizontal=True,
     key="smart_classifier",
 )
@@ -491,49 +418,48 @@ if st.button("Review possible conflicts"):
         st.session_state.get("smart_review_count", 0) + 1
     )
     st.session_state["smart_review"] = None
-    nt, nf = smart_topic.strip().lower(), smart_fact.strip()
+    nt, nf = normalize_topic(smart_topic), smart_fact.strip()
     if not nt or not nf:
         st.warning("Enter both a topic and a fact.")
     else:
-        matches = [
-            m for m in search_memories("") if m["topic"] == nt
-        ]
-        if len(matches) > 10:
-            st.warning(
-                "More than 10 active memories have this topic. "
-                "This early pilot will not silently skip them. "
-                "No memory was modified."
-            )
+        matches = read_memories(active_topic_memories, nt)
+        if len(matches) > 10 and smart_classifier != "Manual review (no model)":
+            st.info("This topic contains many active memories. AI comparison may take time; manual review is faster.")
+        if smart_classifier == "Safety-gated experimental":
+            compare = partial(classify_pair_guarded, classifier=partial(classify_pair, client=client))
+        elif smart_classifier == "Two-stage experimental":
+            compare = partial(classify_pair_staged, caller=partial(call_local_json, client=client))
+        elif smart_classifier == "Manual review (no model)":
+            compare = None
         else:
-            try:
-                with st.spinner("Comparing local memories using Qwen..."):
-                    if smart_classifier == "Safety-gated experimental":
-                        compare = classify_pair_guarded
-                    elif smart_classifier == "Two-stage experimental":
-                        compare = classify_pair_staged
-                    else:
-                        compare = classify_pair
-                    items = [
-                        {"memory": m, "proposal": compare(m, nt, nf)}
-                        for m in matches
-                    ]
-                st.session_state["smart_review"] = {
-                    "topic": nt, "fact": nf, "items": items,
-                    "classifier": smart_classifier,
-                    "review_count": st.session_state["smart_review_count"],
-                    "expected_ids": [m["id"] for m in matches],
-                }
-            except Exception as exc:
-                st.error(f"Could not classify memories: {exc}")
-                st.info(
-                    "Confirm that Ollama and qwen2.5:1.5b are running. "
-                    "Nothing was changed."
-                )
+            compare = partial(classify_pair, client=client)
+        progress_bar = st.progress(0, text="Preparing all active memories for review.") if matches else None
+        try:
+            items, model_failed = prepare_review_items(
+                matches, nt, nf, compare,
+                progress=(lambda completed: progress_bar.progress(
+                    completed / len(matches), text=f"Reviewed {completed} of {len(matches)} memories."
+                )) if progress_bar is not None else None,
+            )
+            if model_failed:
+                st.warning("Local AI comparison failed. Remaining facts are available for manual review.")
+            st.session_state["smart_review"] = {
+                "topic": nt, "fact": nf, "items": items,
+                "classifier": smart_classifier,
+                "review_count": st.session_state["smart_review_count"],
+                "expected_ids": [m["id"] for m in matches],
+            }
+        except Exception as exc:
+            st.error(f"Could not prepare review: {exc}")
+            st.info("Nothing was changed. Try manual review.")
+        finally:
+            if progress_bar is not None:
+                progress_bar.empty()
 
 review = st.session_state.get("smart_review")
 if review is not None:
     if (
-        smart_topic.strip().lower() != review["topic"]
+        normalize_topic(smart_topic) != review["topic"]
         or smart_fact.strip() != review["fact"]
         or smart_classifier != review.get("classifier")
     ):
@@ -577,7 +503,7 @@ if review is not None:
             )
             confirm_potential_duplicate = st.checkbox(
                 "I reviewed the possible duplicate and still want to save it.",
-                key=f"confirm_duplicate_{review['topic']}_{review['fact']}",
+                key=f"confirm_duplicate_{review['review_count']}",
             )
         else:
             confirm_potential_duplicate = True

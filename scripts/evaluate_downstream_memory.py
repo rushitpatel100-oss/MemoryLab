@@ -23,13 +23,13 @@ import json
 import re
 import sqlite3
 import tempfile
-from collections import Counter
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
 from answer_generator import DEFAULT_CHAT_MODEL, NO_MEMORY_ANSWER, generate_answer
 from memory_store import save_reviewed_memory
+from memory_text import normalize_topic
 from scripts.review_eval_cases import save_review
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,11 +61,14 @@ def load_dataset(path=DATASET):
         if case["id"] in seen:
             raise ValueError("Duplicate scenario identifier: " + case["id"])
         seen.add(case["id"])
+        if not isinstance(case.get("title"), str) or not case["title"].strip():
+            raise ValueError("Each scenario requires a title.")
         steps = case.get("steps")
         questions = case.get("checks")
         if not isinstance(steps, list) or not steps or not isinstance(questions, list) or not questions:
             raise ValueError("Each scenario needs steps and checks.")
         known, skipped, superseded = set(), set(), set()
+        topics = {}
         for index, step in enumerate(steps):
             if not isinstance(step, dict) or not all(
                 isinstance(step.get(k), str) and step[k].strip()
@@ -79,19 +82,24 @@ def load_dataset(path=DATASET):
             if (index == 0) != (rel == "initial"):
                 raise ValueError("Only the first step may be initial.")
             targets = step.get("supersede", [])
-            if not isinstance(targets, list) or len(set(targets)) != len(targets):
+            if (not isinstance(targets, list) or any(not isinstance(x, str) for x in targets)
+                    or len(set(targets)) != len(targets)):
                 raise ValueError("Invalid supersede target list.")
             if rel == "replaces":
                 if not targets or not set(targets).issubset(known - skipped - superseded):
                     raise ValueError("Replacement must name earlier active step IDs.")
+                if any(topics[target] != normalize_topic(step["topic"]) for target in targets):
+                    raise ValueError("Replacement targets must share the normalized topic.")
                 superseded.update(targets)
             elif targets:
                 raise ValueError("Only a replacement step can name superseded memories.")
             if rel == "duplicate":
                 skipped.add(sid)
             known.add(sid)
+            topics[sid] = normalize_topic(step["topic"])
         expected = case.get("expected_active")
-        if not isinstance(expected, list) or len(set(expected)) != len(expected):
+        if (not isinstance(expected, list) or any(not isinstance(x, str) for x in expected)
+                or len(set(expected)) != len(expected)):
             raise ValueError("expected_active must be a unique list.")
         inferred = known - skipped - superseded
         if set(expected) != inferred:
@@ -109,7 +117,8 @@ def load_dataset(path=DATASET):
                 raise ValueError("Repeated question ID in " + case["id"])
             checks_seen.add(check["id"])
             supports = check.get("support_steps")
-            if not isinstance(supports, list) or not set(supports).issubset(known):
+            if (not isinstance(supports, list) or any(not isinstance(x, str) for x in supports)
+                    or not set(supports).issubset(known)):
                 raise ValueError("Question references an unknown fact step.")
             abstain = check.get("expect_abstention") is True
             phrases = check.get("expected_phrases", [])
@@ -159,7 +168,7 @@ def load_into_temporary_store(case, policy):
             conn.execute(SCHEMA_SQL)
         step_to_mid = {}
         for step in case["steps"]:
-            topic = step["topic"].strip().lower()
+            topic = normalize_topic(step["topic"])
             fact = step["fact"].strip()
             if policy == "reviewed":
                 if step["relation"] == "duplicate":

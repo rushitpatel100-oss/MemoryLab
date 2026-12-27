@@ -3,6 +3,9 @@
 import json
 import urllib.request
 
+from ollama_client import request_json
+from model_validation import chat_content, validate_text
+
 OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
 DEFAULT_CHAT_MODEL = "qwen2.5:1.5b"
 NO_MEMORY_ANSWER = (
@@ -22,7 +25,7 @@ SYSTEM_INSTRUCTIONS = (
 )
 
 
-def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty_context=False):
+def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty_context=False, client=None):
     """Return a response based only on selected active memory records.
 
     The retrieval stage chooses which memories to pass in; this function
@@ -31,6 +34,7 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
     allow_empty_context=True is only for experiments: call the model
     with an empty memory list instead of returning a fixed fallback.
     """
+    question = validate_text(question, "Question", 4000)
     if not question.strip() or (not memories and not allow_empty_context):
         return NO_MEMORY_ANSWER
 
@@ -50,6 +54,7 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
         + json.dumps(records, ensure_ascii=False)
     )
 
+    validate_text(prompt, "Answer prompt", 12000)
     request_body = {
         "model": model,
         "stream": False,
@@ -64,18 +69,6 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
         },
     }
 
-    request = urllib.request.Request(
-        OLLAMA_CHAT_URL,
-        data=json.dumps(request_body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
-    with urllib.request.urlopen(request, timeout=180) as response:
-        result = json.load(response)
-
-    content = result.get("message", {}).get("content", "").strip()
-    if not content:
-        raise ValueError("The local model returned an empty answer.")
-
-    return content
+    result = (client.chat(request_body) if client is not None
+              else request_json(OLLAMA_CHAT_URL, request_body, 180))
+    return chat_content(result)

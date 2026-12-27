@@ -38,6 +38,7 @@ SCHEMA = (
 REQUIRED = (
     "app.py", "requirements.txt", "memory_store.py",
     "memory_review_safety.py", "answer_generator.py",
+    "runtime_config.py", ".env.example",
     "semantic_search.py", "tests", "README.md",
     "docs/experiment_021_results.md", "docs/v1_release_gate.md",
 )
@@ -70,6 +71,8 @@ def guarded_baseline_ui(root=ROOT):
         "disabled=bool(baseline_existing) and not baseline_confirmed",
         "or demo_bulk_overwrite_blocked,",
         "ISOLATED DEMO SAFEGUARD",
+        "baseline_review_key(topic, fact, baseline_ids)",
+        "topic, fact, baseline_ids, confirmed=baseline_confirmed",
         "new_id = save_reviewed_memory(",
     )
     missing = [value for value in required if value not in code]
@@ -131,35 +134,40 @@ def isolated_review_smoke():
 
 
 def runtime_environment():
-    if sys.version_info < (3, 10):
-        return False, f"Python {sys.version.split()[0]} is too old (need 3.10+)."
+    if sys.version_info < (3, 11):
+        return False, f"Python {sys.version.split()[0]} is too old (need 3.11+)."
     if importlib.util.find_spec("streamlit") is None:
         return False, "Streamlit not installed in the active Python environment."
     return True, "Python " + sys.version.split()[0] + " and Streamlit found."
 
 
-def local_ollama_model_check():
+def local_ollama_model_check(settings=None):
     """Optional local-only HTTP check: never downloads or calls a model."""
+    from ollama_client import OllamaClient, canonical_tag
+    from runtime_config import OllamaSettings
     try:
-        with urllib.request.urlopen(
-            "http://127.0.0.1:11434/api/tags", timeout=6
-        ) as response:
-            data = json.load(response)
+        if settings is None:
+            # Preserve the legacy helper's testable default transport.
+            with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=6) as response:
+                data = json.load(response)
+            settings = OllamaSettings()
+        else:
+            data = {"models": OllamaClient(settings).model_tags()}
     except (OSError, ValueError, TypeError) as error:
         return False, "Local Ollama did not respond: " + str(error)
+    if not isinstance(data, dict) or not isinstance(data.get("models"), list):
+        return False, "Local Ollama returned an invalid model list."
     names = {
         item.get("name", "").casefold()
         for item in data.get("models", [])
         if isinstance(item, dict) and isinstance(item.get("name"), str)
     }
-    needed = {
-        "qwen2.5:1.5b": any(n == "qwen2.5:1.5b" for n in names),
-        "all-minilm": any(n.startswith("all-minilm") for n in names),
-    }
+    needed = {tag: canonical_tag(tag.casefold()) in {canonical_tag(n) for n in names}
+              for tag in (settings.chat_model, settings.embedding_model)}
     missing = [name for name, present in needed.items() if not present]
     if missing:
         return False, "Missing local Ollama models: " + ", ".join(missing)
-    return True, "Qwen 2.5 1.5B and all-minilm tags detected locally."
+    return True, "Configured chat and embedding model tags detected locally."
 
 
 def unit_tests(root=ROOT, timeout=240):
@@ -258,7 +266,11 @@ def run_checks(*, with_models=False, skip_tests=False):
         passed, detail = unit_tests()
         checks.append({"name": "Offline test suite", "passed": bool(passed), "detail": detail})
     if with_models:
-        passed, detail = local_ollama_model_check()
+        from runtime_config import load_runtime_config
+        try:
+            passed, detail = local_ollama_model_check(load_runtime_config().ollama)
+        except (OSError, ValueError) as error:
+            passed, detail = False, str(error)
         checks.append({"name": "Local Ollama model tags", "passed": bool(passed), "detail": detail})
     return checks
 

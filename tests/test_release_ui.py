@@ -2,6 +2,8 @@
 from pathlib import Path
 import unittest
 
+from memory_review import baseline_review_key
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -21,8 +23,11 @@ class ResearchBaselineUIReleaseTests(unittest.TestCase):
         self.assertIn("disabled=bool(baseline_existing) and not baseline_confirmed", self.source)
 
     def test_confirmation_rekeys_when_proposed_fact_changes(self):
-        self.assertIn("hashlib.sha256(", self.source)
-        self.assertIn("fact.strip()).encode", self.source)
+        self.assertIn("baseline_review_key(topic, fact, baseline_ids)", self.source)
+        self.assertNotEqual(baseline_review_key("topic", "old", [1]),
+                            baseline_review_key("topic", "new", [1]))
+        self.assertNotEqual(baseline_review_key("topic", "old", [1]),
+                            baseline_review_key("topic", "old", [1, 2]))
 
     def test_smart_review_still_defaults_to_keep_both(self):
         self.assertIn('("Keep both", "Supersede old memory")', self.source)

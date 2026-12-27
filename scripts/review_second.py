@@ -66,6 +66,8 @@ def load_second(path, dataset_digest, valid_ids):
     if not path.exists():
         return new_review(dataset_digest)
     review = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(review, dict):
+        raise ValueError("Review file must contain a JSON object.")
     if review.get("format_version") != 1:
         raise ValueError("Unknown second-review format.")
     if review.get("dataset_sha256") != dataset_digest:

@@ -1,93 +1,148 @@
-# MemoryLab 🧠
-### Local-first AI memory with human-controlled updates
+# MemoryLab — Local memory and AI evaluation workspace
 
-MemoryLab is a Python, SQLite, Streamlit and Ollama portfolio project that explores a practical problem: **how should an assistant use useful remembered facts without losing other facts, confusing outdated information with current information, or inventing answers?**
+MemoryLab stores evolving facts, retrieves evidence for local AI answers, and lets you test whether memory updates, retrieval and abstention behave as expected.
 
-**V1.0 status: published publicly on GitHub on 16 November 2026 as [`v1.0.0`](https://github.com/rushitpatel100-oss/MemoryLab/releases/tag/v1.0.0).** Local functional and clean-environment tests were reported PASS by the project owner. The project owner reported **295/295 offline tests passing**, correct selective memory history and safety controls, a correct answer to one supported fictional question, and abstention on one unsupported fictional question. These are local engineering and manual observations, **not independent model accuracy**. The owner also ran a fresh-clone, fresh-venv check and pasted six PASS lines (project layout, privacy excludes, UI guard, temporary storage, runtime, offline suite); the optional Ollama model-tag line was not included. A preliminary pattern scan of all 104 main-branch commit diffs found no common token-pattern matches, and the owner later confirmed completing a human content/history privacy review (not independently verified). An earlier failed UI walkthrough led to an extra demo-only overwrite safeguard; see [acceptance history](docs/v1_acceptance_status.md).
+**Demo video:** reserved for a recorded walkthrough • [Demo storyboard](docs/demo_storyboard.md)
 
-> **Important:** MemoryLab is an experimental research demonstrator, **not a production AI assistant or an automatic truth checker**. It uses local inference but can still generate unsupported answers.
+The original public [V1.0 release](https://github.com/rushitpatel100-oss/MemoryLab/releases/tag/v1.0.0) remains available. This development upgrade retains the original research experiments and adds repeatable engineering checks. MemoryLab is a local research and QA tool, not an automatic truth checker or production-grade assistant.
 
-## What it can do
+## Core features
 
-- **Remember facts locally:** SQLite storage with active and superseded history.
-- **Find related memories:** semantic search using the local Ollama `all-minilm` embedding model.
-- **Answer from retrieved evidence:** local `qwen2.5:1.5b`, with the retrieved source memories visible for inspection.
-- **Review memory conflicts:** AI-generated suggestions plus **explicit human Keep both / Supersede** decisions.
-- **Protect updates:** transactional selective writes reject duplicates and stale reviews.
-- **Explore failure modes:** separate reproducible research scripts and documented unsuccessful experiments.
+- **Versioned memory:** SQLite stores active and superseded facts; transactional human review preserves unrelated facts and rejects duplicate or stale updates.
+- **Hybrid retrieval:** keyword, semantic and hybrid ranking with persistent model-aware embedding caching, bounded batches, and an explicit keyword fallback when local inference is unavailable.
+- **Evidence-grounded answers:** configurable local Ollama model, visible source memories, citation warnings and abstention instructions. Always inspect evidence.
+- **Evaluation Studio:** compare retrieval methods and up to two answer-model tags, inspect case-level errors and evidence, record human judgments, compare earlier runs, and export JSON, CSV or HTML.
+- **Repeatable QA:** isolated fictional demos, offline regression tests, Streamlit AppTest and Chromium browser checks, database migration tests, and a synthetic scaling benchmark.
 
-The broad-topic replacement in Section 1 is a **research baseline**, not the recommended way to update facts. Use **Section 7: Smart Memory Review** for selective updates. In the isolated demo, bulk replacement of an existing topic is disabled.
+Use **Section 7: Smart Memory Review** for selective memory changes. Section 1 is a deliberately destructive research baseline with confirmation safeguards; in the isolated demo it cannot overwrite existing topics.
 
-## Try it on Windows (fictional data only)
+## Tech stack and architecture
 
-Prerequisites: **Python 3.10+**, **Git/GitHub Desktop**, and **Ollama for Windows** from https://ollama.com/download. Commands below are for **Command Prompt (cmd)** inside the cloned project folder.
-
-~~~bat
-py -3 -m venv .venv
-.venv\Scripts\activate.bat
-python -m pip install -r requirements.txt
-ollama pull all-minilm
-ollama pull qwen2.5:1.5b
-python -m scripts.v1_release_readiness --check-models
-python -m scripts.launch_v1_demo
-~~~
-
-The demo uses a **disposable, isolated SQLite database**; stopping the launcher with **Ctrl+C** removes its temporary data. If Streamlit says the default port is occupied, rerun with an available port, for example `python -m scripts.launch_v1_demo --port 8505`. Verify the **ISOLATED DEMO MODE** banner.
-
-For an ordinary persistent local database, run `python -m streamlit run app.py`. This uses the local `memorylab.db` file by default; **do not use personal memories for a public demonstration**.
-
-[First-time Windows setup and troubleshooting](docs/windows_quickstart.md) · [Safe demo walkthrough](docs/v1_manual_acceptance.md)
-
-## Architecture
+Python 3.11+ (3.12 recommended) · Streamlit · SQLite · Ollama · all-minilm · Qwen 2.5 1.5B · unittest · Playwright
 
 ~~~mermaid
 flowchart LR
-  U[Streamlit UI] --> S[(SQLite versioned memories)]
-  U --> R[Semantic retrieval]
-  R --> E[Ollama all-minilm embeddings]
-  R --> A[Ollama Qwen local answers]
-  U --> H[Human conflict review]
-  H --> P[Transactional selective save]
-  P --> S
-  S --> R
+  U[Memory workspace] --> S[Reviewed storage]
+  S --> D[(SQLite history and vector cache)]
+  U --> R[Hybrid / semantic / keyword retrieval]
+  D --> R
+  R --> O[Local Ollama]
+  R --> A[Answer and visible evidence]
+  O --> A
+  E[Evaluation Studio] --> F[Fictional or imported labelled cases]
+  F --> R2[Separate retrieval and answer runs]
+  R2 --> O
+  R2 --> X[Metrics, human review and exports]
 ~~~
 
-All model calls in the core application are to **local Ollama**. MemoryLab does not need a paid cloud LLM service. Model weights and private SQLite files are **not** committed.
+Core application model calls use a validated loopback-only Ollama endpoint. The evaluation workspace uses separate labelled case data, never the personal memory database. Vectors, local databases, model weights, configuration and raw reports are excluded from Git.
 
-[Architecture and data boundaries](docs/architecture_v1.md)
+## Quick start
 
-## What the research actually found
+Prerequisites: Python 3.11 or later, Git, and [Ollama](https://ollama.com/download) **only if you want model-backed retrieval or answers**. Keyword search, manual review and retrieval-only evaluations work without Ollama.
 
-| Development evaluation | Observation | Interpretation |
-|---|---|---|
-| Saved-answer keyword/abstention proxy (28 fictional questions) | Original mode 25/28 proxy matches; strict extractive mode 5/28 | Strict evidence extraction caused severe over-abstention, **not an accuracy improvement** |
-| Lexical novelty probe (32 author-crafted candidate answers) | Flagged 10/22 single-reviewer-labelled unsupported answers; falsely flagged 3/9 supported answers | Missed stale values, wrong entities and many unsupported claims |
-| Semantic support verifier (same 32 crafted answers) | Classified **all 32 as supported**, missing all 22 labelled unsupported | Failed as an approval filter; kept research-only |
-| V1.0 local release readiness | Owner reported 295 tests passed and manual save/retrieval checks passed | Engineering and functional evidence, **not representative answer correctness** |
+### macOS / Linux
 
-These are **small, exposed or deliberately curated development examples**. The 32 candidate answers were authored within this project, **not generated by Qwen**. None of these figures should be marketed as independent AI accuracy, learned memory-utility improvement or production readiness. A new externally curated holdout and multiple blind reviewers remain future research.
+~~~bash
+git clone https://github.com/rushitpatel100-oss/MemoryLab.git
+cd MemoryLab
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m scripts.launch_v1_demo
+~~~
 
-[Evaluation details and limitations](docs/v1_release_notes.md) · [Full research journal (historical)](docs/research_journal_archive.md)
+### Windows (Command Prompt)
 
-## Portfolio demonstration
+~~~bat
+git clone https://github.com/rushitpatel100-oss/MemoryLab.git
+cd MemoryLab
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+python -m scripts.launch_v1_demo
+~~~
 
-The demo shows how one fictional memory can be updated while preserving a different fact on the same topic, followed by evidence-aware question answering. A 3–5 minute [demo storyboard](docs/demo_storyboard.md) provides exact steps and narration for recording a recruiter-friendly walkthrough.
+Verify the **ISOLATED DEMO MODE** banner. The launcher creates a disposable SQLite database and cleans it up when the app closes. If port 8501 is occupied, specify an available port with `--port 8505`. Use fictional test data. The sidebar page menu opens Evaluation Studio.
 
-**Project stack:** Python · Streamlit · SQLite · Ollama · all-minilm · Qwen 2.5 1.5B · unittest
+### Enable local AI
 
-**Release position:** Public repository with a published, non-prerelease [`v1.0.0` GitHub release](https://github.com/rushitpatel100-oss/MemoryLab/releases/tag/v1.0.0), verified 16 November 2026. The experimental project is not production-grade; see [release notes](docs/v1_release_notes.md) and [publication checklist](docs/publication_checklist.md).
+~~~bash
+ollama pull all-minilm
+ollama pull qwen2.5:1.5b
+python -m scripts.v1_release_readiness --check-models
+~~~
 
-## Project navigation
+Copy [`.env.example`](.env.example) to `.env` if you want custom settings. The app loads that file; process environment values override it. No API key is required. To run with a persistent database instead of demo mode:
+
+~~~bash
+python -m streamlit run app.py --server.address 127.0.0.1
+~~~
+
+Before upgrading an existing database, close running app sessions and create a new backup (do not overwrite an earlier backup):
+
+~~~bash
+python -m scripts.migrate_database --backup memorylab-before-v2.db
+~~~
+
+New databases migrate automatically. See [upgrade and migration notes](docs/upgrade_v2.md) for cache behavior, configuration and recovery.
+
+## Testing
+
+~~~bash
+python -m unittest discover -s tests -v
+python -m scripts.v1_release_readiness
+python -m scripts.evaluate_downstream_memory
+python -m scripts.run_evaluation_studio
+python -m scripts.benchmark_retrieval --sizes 100 1000 10000
+~~~
+
+The core suite and benchmarks work offline with fictional data. The Streamlit tests require the installed runtime. For a real browser smoke test:
+
+~~~bash
+python -m pip install -r requirements-dev.txt
+python -m playwright install chromium
+python -m unittest discover -s tests_e2e -v
+~~~
+
+The CI workflow covers Linux, macOS and Windows, Python 3.11/3.12, package checks, compilation, migration and regression tests, plus Chromium on Linux. Direct dependencies are pinned; CI records the resolved installed versions as artifacts. The workflow does not require Ollama or model downloads.
+
+## Evaluation and results
+
+The built-in Evaluation Studio suite contains 12 author-labelled development cases (9 scored retrieval cases and 3 expected-abstention cases). By default it runs keyword-only without generating answers. A typical offline result is 66.7% Recall@3 on these nine cases, not a claim of real-world accuracy. Model-based scores and any fallback/error counts must be interpreted together.
+
+The synthetic cache benchmark tracks the number of texts submitted for embedding:
+
+| Fictional active memories | Cold search | Warm search | Cached memory vectors |
+|---:|---:|---:|---:|
+| 100 | 101 | 1 | 100 |
+| 1,000 | 1,001 | 1 | 1,000 |
+| 10,000 | 10,001 | 1 | 10,000 |
+
+This is a deterministic synthetic vector fixture, not a measured Ollama speedup. An externally curated holdout, live-model evaluation and multiple blind reviewers remain necessary for accuracy claims.
+
+### Historical research (V1.0)
+
+| Development evaluation | Observation |
+|---|---|
+| Saved-answer keyword/abstention proxy (28 fictional questions) | Original mode 25/28 proxy matches; strict extraction 5/28, showing severe over-abstention |
+| Lexical novelty probe (32 author-crafted answers) | Flagged 10/22 labelled unsupported answers; falsely flagged 3/9 supported answers |
+| Semantic support verifier (same 32 crafted answers) | Classified all 32 as supported; missed all 22 labelled unsupported |
+| V1.0 readiness | Owner reported 295 offline tests and manual save/retrieval checks passing |
+
+These small, curated examples are not independent model accuracy, and the 32 crafted candidate answers were not generated by Qwen. Read [historical release notes](docs/v1_release_notes.md) and [acceptance history](docs/v1_acceptance_status.md) for evidence and limitations.
+
+## Documentation
 
 | Resource | Purpose |
 |---|---|
-| [Quickstart](docs/windows_quickstart.md) | First-time local setup and troubleshooting |
-| [Architecture](docs/architecture_v1.md) | Components, data flow and safety boundaries |
-| [Demo storyboard](docs/demo_storyboard.md) | 3–5 minute fictional scenario |
-| [Acceptance status](docs/v1_acceptance_status.md) | What was tested and what failed previously |
-| [Release notes](docs/v1_release_notes.md) | V1.0 scope, limitations and known issues |
-| [Publication checklist](docs/publication_checklist.md) | Clean-install, privacy and release decisions |
-| [Research journal archive](docs/research_journal_archive.md) | Original detailed experiments and historical procedures |
-| [Research plan](docs/research_plan.md) | Unverified scientific hypothesis and future work |
+| [Upgrade notes](docs/upgrade_v2.md) | Configuration, migration, tests, cache and studio |
+| [Reliability improvements](docs/upgrade_phase1.md) | Phase 1 fixes and verification |
+| [Windows quickstart](docs/windows_quickstart.md) | Local installation and troubleshooting |
+| [Original architecture](docs/architecture_v1.md) | V1 component boundaries |
+| [Demo storyboard](docs/demo_storyboard.md) | Fictional walkthrough |
+| [Research journal](docs/research_journal_archive.md) | Historical experiments |
+| [Research plan](docs/research_plan.md) | Hypotheses and future work |
+| [Publication checklist](docs/publication_checklist.md) | Release and privacy safeguards |
 
-**License:** [MIT](LICENSE) — Copyright © 2026 MemoryLab contributors. This license covers MemoryLab's original source and documentation; independently distributed Python packages and Ollama models retain their own terms.
+**License:** [MIT](LICENSE). Independently distributed packages and Ollama models retain their own licenses.

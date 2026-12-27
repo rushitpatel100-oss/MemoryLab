@@ -9,10 +9,10 @@ No Ollama, network, personal memory DB or changes to earlier results.
 """
 import hashlib
 import json
-import os
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
+from scripts.review_persistence import ReviewDocument, read_review_document, save_review_document
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = ROOT / "benchmarks" / "answer_claims_v1.json"
@@ -62,7 +62,7 @@ def load_dataset(path=DATASET):
 
 
 def new_signoff(digest):
-    return {
+    return ReviewDocument({
         "format_version": 1,
         "dataset_sha256": digest,
         "review_method": METHOD,
@@ -72,14 +72,14 @@ def new_signoff(digest):
         "locked_at": None,
         "decisions": {},
         "audit_events": [],
-    }
+    })
 
 
 def load_signoff(path, digest, case_ids):
     target = Path(path)
     if not target.exists():
         return new_signoff(digest)
-    saved = json.loads(target.read_text(encoding="utf-8"))
+    saved = read_review_document(target)
     if (saved.get("format_version") != 1
         or saved.get("dataset_sha256") != digest
         or saved.get("review_method") != METHOD
@@ -136,24 +136,8 @@ def lock_signoff(signoff, case_ids):
 
 
 def save_signoff(signoff, path=SIGNOFF):
-    """Atomically replace the local draft; prior decisions stay in audit."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = json.dumps(signoff, indent=2, ensure_ascii=False) + "\n"
-    tempname = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent,
-            prefix=".phase13_", suffix=".tmp", delete=False
-        ) as out:
-            tempname = out.name
-            out.write(payload)
-            out.flush()
-            os.fsync(out.fileno())
-        os.replace(tempname, path)
-    finally:
-        if tempname is not None and Path(tempname).exists():
-            Path(tempname).unlink()
+    """Persist changes only when the loaded review has not changed."""
+    save_review_document(signoff, path, locked_field="locked_at")
 
 
 def main():
