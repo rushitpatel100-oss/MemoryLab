@@ -2,7 +2,15 @@
 
 MemoryLab stores evolving facts, retrieves evidence for local AI answers, and lets you test whether memory updates, retrieval and abstention behave as expected.
 
-**Demo video:** reserved for a recorded walkthrough • [Demo storyboard](docs/demo_storyboard.md)
+[**Watch the actual 30–45 second app walkthrough (WebM)**](https://github.com/rushitpatel100-oss/MemoryLab/raw/main/assets/demo.webm)
+
+The video is recorded from the real app by Playwright on each code push to `main`. It uses the isolated demo launcher and fictional data, and shows reviewed memory updates, active evidence retrieval and an offline evaluation. If your browser downloads the WebM instead of playing it, open it in a browser or compatible video player. [See the recording workflow and artifacts](https://github.com/rushitpatel100-oss/MemoryLab/actions/workflows/auto-demo.yml).
+
+### Resume highlights
+
+- Built a local-first AI memory QA workspace with Python, Streamlit, SQLite and Ollama, implementing versioned storage and transactional human review to prevent duplicate and stale memory updates while retaining compatible facts.
+- Implemented keyword, semantic and hybrid retrieval with model-aware embedding caching; a deterministic 10,000-record synthetic benchmark reduced warm-query embedding inputs from 10,001 to 1, without claiming measured inference speedup.
+- Developed a regression evaluation studio with labelled retrieval and abstention cases, citation checks, human evidence review and report exports; added cross-platform automated tests, desktop/mobile browser regression checks and GitHub Actions demo recording.
 
 The original public [V1.0 release](https://github.com/rushitpatel100-oss/MemoryLab/releases/tag/v1.0.0) remains available. This development upgrade retains the original research experiments and adds repeatable engineering checks. MemoryLab is a local research and QA tool, not an automatic truth checker or production-grade assistant.
 
@@ -109,6 +117,21 @@ python -m unittest discover -s tests_e2e -v
 
 The CI workflow covers Linux, macOS and Windows, Python 3.11/3.12, package checks, compilation, migration and regression tests, plus Chromium on Linux at desktop and mobile viewport sizes. The browser workflow archives fictional UI screenshots for inspection. Direct dependencies are pinned; CI records the resolved installed versions as artifacts. The workflow does not require Ollama or model downloads.
 
+### Re-record the portfolio demo locally
+
+Activate the Python environment from Quick start and install Node.js 22+ and FFmpeg (which includes `ffprobe`). Keep port 8501 free; the recorder refuses to reuse an existing app.
+
+~~~bash
+python -m pip install -r requirements.txt
+npm ci
+npx playwright install chromium
+npm run record-demo
+~~~
+
+The Playwright configuration starts `python -m scripts.launch_v1_demo --port 8501`, waits for the health endpoint, and forces keyword retrieval. It seeds two fictional facts through the real UI, records a selective update, searches active evidence and runs Evaluation Studio. It validates codec, dimensions, duration (30–45 seconds) and output size before replacing `assets/demo.webm`.
+
+The [auto-demo workflow](.github/workflows/auto-demo.yml) records on pull requests for review and automatically commits only the verified video on main pushes. No access token or API key needs to be configured; the publish job uses GitHub's workflow token and requires permission to push to main. No personal database is accessed. If publication is blocked by branch rules, the successful recording is still available in the workflow's `memorylab-demo` artifact.
+
 ## Evaluation and results
 
 The built-in Evaluation Studio suite contains 12 author-labelled development cases (9 scored retrieval cases and 3 expected-abstention cases). By default it runs keyword-only without generating answers. A typical offline result is 66.7% Recall@3 on these nine cases, not a claim of real-world accuracy. Model-based scores and any fallback/error counts must be interpreted together.
@@ -141,6 +164,7 @@ These small, curated examples are not independent model accuracy, and the 32 cra
 | [Workspace UI guide](docs/ui_workspace.md) | Navigation, responsive design and browser checks |
 | [Upgrade notes](docs/upgrade_v2.md) | Configuration, migration, tests, cache and studio |
 | [Reliability improvements](docs/upgrade_phase1.md) | Phase 1 fixes and verification |
+| [Portfolio audit](docs/portfolio_audit.md) | Final bug fixes, verification scope and recording safeguards |
 | [Windows quickstart](docs/windows_quickstart.md) | Local installation and troubleshooting |
 | [Original architecture](docs/architecture_v1.md) | V1 component boundaries |
 | [Demo storyboard](docs/demo_storyboard.md) | Fictional walkthrough |

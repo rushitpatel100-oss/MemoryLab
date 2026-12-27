@@ -1,5 +1,4 @@
 """Local semantic memory retrieval using Ollama's all-minilm embedding model."""
-import json
 import math
 import urllib.request
 

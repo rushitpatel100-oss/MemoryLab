@@ -1,0 +1,15 @@
+{
+  "name": "memorylab-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Automated fictional-data portfolio walkthrough for MemoryLab",
+  "scripts": {
+    "record-demo": "playwright test --config=playwright.demo.config.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

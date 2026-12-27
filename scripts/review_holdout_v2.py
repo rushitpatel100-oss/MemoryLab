@@ -17,7 +17,7 @@ from pathlib import Path
 from scripts.review_eval_cases import load_cases, save_review
 from scripts.review_second import (
     ACTIONS, CHOICES, FIELDS, LABELS,
-    add_assessment, ask_option, load_second, lock_second,
+    ask_option, load_second, lock_second,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

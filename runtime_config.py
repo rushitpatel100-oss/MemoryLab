@@ -23,6 +23,8 @@ KEYS = {
 
 def local_base_url(value: str) -> str:
     """Do not allow private memory data to be directed to a remote host."""
+    if not isinstance(value, str) or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError("Ollama URL must be a loopback HTTP address without whitespace.")
     try:
         parsed = urlsplit(value)
         host = parsed.hostname

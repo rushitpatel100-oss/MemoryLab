@@ -20,7 +20,7 @@ The two standalone review dashboards retain their original start commands and sh
 
 The theme uses local Source Sans, slate text, teal primary actions, and visible widget borders. Primary actions are at least 44px tall in the main content; long text wraps and multi-column content stacks below 640px. Desktop content is width-limited for readability. Native sidebar navigation, tabs, labelled widgets, error/status messages and focus behavior remain intact. Tables scroll within their native widgets. Native Streamlit preferences choose the light or dark palette.
 
-Search/answer results are kept in session state, not in SQLite. Changed inputs or changed evidence require a new search. The evaluation results tab identifies the latest completed report. Error messages explain recovery; technical details are available separately. No raw model or stored memory content is inserted as HTML.
+Search/answer results are kept in session state, not in SQLite. Changed inputs, relevant runtime settings or any change to the active candidate set require a new search, even if the original result was empty. Failed actions retain recovery feedback until inputs change or the user retries. The evaluation results tab identifies the latest completed report. Error messages explain recovery; technical details are available separately. No raw model or stored memory content is inserted as HTML.
 
 ## Verify
 

@@ -1,5 +1,6 @@
 """Local-only, typed Ollama transport for application and benchmark clients."""
 import hashlib
+from http.client import HTTPException
 import json
 import urllib.request
 from urllib.error import HTTPError
@@ -20,8 +21,11 @@ def request_json(url: str, body: dict | None, timeout: float, *, opener=None):
     # Historical research wrappers retain their patchable transport; configured
     # application clients always use the no-proxy, no-redirect opener below.
     open_url = opener or urllib.request.urlopen
-    with open_url(request, timeout=timeout) as response:
-        return json.load(response)
+    try:
+        with open_url(request, timeout=timeout) as response:
+            return json.load(response)
+    except HTTPException as exc:
+        raise OSError("Ollama returned an incomplete or invalid HTTP response.") from exc
 
 
 def canonical_tag(tag: str) -> str:

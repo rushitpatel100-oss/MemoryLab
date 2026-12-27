@@ -15,7 +15,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from scripts.phase13_review import DATASET, SIGNOFF, load_dataset, load_signoff
+from scripts.phase13_review import SIGNOFF, load_dataset, load_signoff
 from scripts.probe_answer_novelty import check_answer
 
 ROOT = Path(__file__).resolve().parents[1]

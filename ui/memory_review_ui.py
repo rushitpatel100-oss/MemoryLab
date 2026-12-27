@@ -9,7 +9,8 @@ from memory_staged import classify_pair_staged, call_local_json
 from replacement_gate import classify_pair_guarded
 from memory_review_safety import duplicate_risk_signals, replacement_risk_signals
 from memory_review import prepare_review_items
-from memory_store import active_topic_memories, save_reviewed_memory
+from memory_store import active_topic_memories, save_reviewed_memory, validate_memory_input
+from model_validation import MAX_TOPIC_CHARS, MAX_FACT_CHARS
 from memory_text import normalize_topic, is_same_stored_fact
 from ui.shared import Workspace, empty_state, error_feedback, read_storage
 
@@ -27,12 +28,12 @@ def render_review(ctx: Workspace):
     st.caption("Manual review works offline. AI-classified suggestions are not truth checks; every supersession requires your confirmation.")
 
     smart_topic = st.text_input(
-        "New memory topic", placeholder="location", key="smart_topic"
+        "New memory topic", placeholder="location", key="smart_topic", max_chars=MAX_TOPIC_CHARS
     )
     smart_fact = st.text_area(
         "New memory fact",
         placeholder="I have moved from Bristol to York.",
-        key="smart_fact",
+        key="smart_fact", max_chars=MAX_FACT_CHARS,
     )
 
     if st.button("Review possible conflicts", type="primary"):
@@ -45,6 +46,11 @@ def render_review(ctx: Workspace):
         if not nt or not nf:
             st.error("Enter both a topic and a fact before reviewing.")
         else:
+            try:
+                nt, nf = validate_memory_input(smart_topic, smart_fact)
+            except ValueError as exc:
+                st.error(str(exc))
+                return
             matches = read_storage(active_topic_memories, nt, db_path=ctx.db_path)
             if len(matches) > 10 and smart_classifier != "Manual review (no model)":
                 st.info("This topic contains many active memories. AI comparison may take time; manual review is faster.")

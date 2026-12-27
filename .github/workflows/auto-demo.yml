@@ -1,0 +1,99 @@
+name: Record portfolio demo
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'assets/demo.webm'
+  workflow_dispatch:
+
+# Pull requests run the recorder without write access. Only a trusted main
+# push or manual run on main may publish the already-verified artifact.
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-demo-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install app and recording dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Record and validate the real 30–45 second demo
+        run: npm run record-demo
+      - name: Upload verified WebM
+        uses: actions/upload-artifact@v6
+        with:
+          name: memorylab-demo
+          path: assets/demo.webm
+          if-no-files-found: error
+      - name: Upload diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: demo-diagnostics
+          path: test-results/demo/
+          if-no-files-found: ignore
+
+  publish:
+    needs: record
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: memorylab-demo
+          path: assets
+      - name: Commit only the validated demo if main is still current
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s assets/demo.webm
+          # Never overwrite a new main commit with a recording of stale code.
+          current="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo "A newer main commit exists. Its workflow owns publication."
+            exit 0
+          fi
+          git add -- assets/demo.webm
+          if git diff --cached --quiet; then
+            echo "The video is unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: refresh MemoryLab portfolio demo"
+          # Fast-forward only; a concurrent push fails safely.
+          git push origin HEAD:refs/heads/main

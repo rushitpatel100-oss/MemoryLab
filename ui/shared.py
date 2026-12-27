@@ -48,7 +48,7 @@ def empty_state(title: str, next_step: str):
         st.caption(next_step)
 
 
-def error_feedback(message: str, error: Exception, recovery: str):
+def error_feedback(message: str, error: Exception | str, recovery: str):
     st.error(message)
     st.caption(recovery)
     with st.expander("Technical details"):
