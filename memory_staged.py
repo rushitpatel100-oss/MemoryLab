@@ -5,6 +5,7 @@ Research-only suggestions: no database writes, no automated supersession.
 import json
 import urllib.request
 
+from ollama_client import request_json
 from model_validation import chat_content, validate_text
 
 from memory_conflicts import CHAT_URL, MODEL
@@ -45,10 +46,10 @@ UPDATE_PROMPT = (
 )
 
 
-def call_local_json(system_prompt, facts):
+def call_local_json(system_prompt, facts, *, client=None):
     """One Ollama JSON response using the same free local Qwen model."""
     request_data = {
-        "model": MODEL,
+        "model": client.settings.chat_model if client is not None else MODEL,
         "stream": False,
         "format": "json",
         "messages": [
@@ -58,17 +59,11 @@ def call_local_json(system_prompt, facts):
         "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 160},
     }
     validate_text(request_data["messages"][1]["content"], "Conflict review prompt", 12000)
-    req = urllib.request.Request(
-        CHAT_URL,
-        data=json.dumps(request_data).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=180) as response:
-        try:
-            output = json.loads(chat_content(json.load(response)))
-        except (ValueError, TypeError) as exc:
-            raise ValueError("Ollama did not return valid JSON") from exc
+    try:
+        result = client.chat(request_data) if client is not None else request_json(CHAT_URL, request_data, 180)
+        output = json.loads(chat_content(result))
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Ollama did not return valid JSON") from exc
     if not isinstance(output, dict):
         raise ValueError("Ollama returned JSON that was not an object")
     return output

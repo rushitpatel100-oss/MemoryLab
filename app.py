@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from functools import partial
 
@@ -11,17 +12,21 @@ from memory_store import (
 from memory_text import normalize_topic, is_same_stored_fact
 from memory_review import baseline_review_key, prepare_review_items
 from runtime_config import load_runtime_config
+from ollama_client import OllamaClient
+from retrieval_service import EmbeddingCache, RetrievalService
 
 st.set_page_config(
     page_title="MemoryLab",
     page_icon="🧠",
-    layout="centered"
+    layout="wide"
 )
 
 try:
     config = load_runtime_config()
     DB_NAME = config.db_path
     setup_database(DB_NAME)
+    client = OllamaClient(config.ollama)
+    retrieval = RetrievalService(client, cache=EmbeddingCache(DB_NAME), settings=config.retrieval)
 except (OSError, ValueError, sqlite3.Error) as error:
     st.error(f"Cannot open the memory database: {error}")
     st.info("Check your database path and permissions. Back up existing data before changing its schema.")
@@ -42,7 +47,8 @@ def read_memories(reader, *args):
         st.stop()
 
 st.title("🧠 MemoryLab")
-st.write("An experimental adaptive AI memory system")
+st.caption("Local memory, evidence-grounded answers and human-controlled updates.")
+st.sidebar.caption("Memory workspace · Evaluation Studio is available in the page menu.")
 
 if config.demo_mode:
     st.info(
@@ -145,53 +151,46 @@ if st.button("Show all memories"):
         )
 
 # Semantic search feature
-from semantic_search import find_similar
 
 st.divider()
 
-st.subheader("4. Semantic Memory Search")
+st.subheader("4. Memory search")
+st.caption("Hybrid combines semantic similarity and keyword overlap. Scores are ranking heuristics, not probabilities.")
+modes = ("hybrid", "semantic", "keyword")
+retrieval_mode = st.selectbox("Retrieval method", modes,
+                              index=modes.index(config.retrieval.mode), key="retrieval_mode")
+question = st.text_input("Ask a question", placeholder="What is my profession?")
 
-question = st.text_input(
-    "Ask a question",
-    placeholder="What is my profession?"
-)
+def show_retrieval_stats(result):
+    st.caption(f"{result.mode.title()} · {result.candidates} candidates · "
+               f"{result.cache_hits} cached · {result.embedded_memories} embedded · "
+               f"{result.elapsed_ms:.0f} ms")
+    if result.fallback_reason:
+        st.warning("Semantic search unavailable; using keyword search only: " + result.fallback_reason)
 
 if st.button("Find related memories"):
     if not question.strip():
         st.warning("Please enter a question.")
     else:
         active_memories = read_memories(search_memories, "")
-
         if not active_memories:
-            st.warning("No active memories found.")
+            st.info("No active memories found.")
         else:
             try:
-                results = find_similar(
-                    question,
-                    active_memories
-                )
-
-                for result in results[:3]:
-                    memory = result["memory"]
-                    score = result["similarity"]
-
-                    st.write(
-                        f"**{memory['fact']}**"
-                    )
-                    st.caption(
-                        f"Similarity score: {score:.3f}"
-                    )
-            except Exception as error:
-                st.error(
-                    f"Semantic search failed: {error}"
-                )
-                st.info(
-                    "Check that Ollama is running "
-                    "and all-minilm is installed."
-                )
+                with st.spinner("Searching local memories…"):
+                    result = retrieval.search(question, active_memories, mode=retrieval_mode, minimum_score=0)
+                show_retrieval_stats(result)
+                if not result.hits:
+                    st.info("No memories matched your question.")
+                for item in result.hits:
+                    st.write(item["memory"]["fact"])
+                    st.caption(f"[M{item['memory']['id']}] · Ranking score: {item['similarity']:.3f}")
+            except (ValueError, OSError, sqlite3.Error) as error:
+                st.error(f"Memory search failed: {error}")
+                st.info("Check local Ollama and your embedding model, or use keyword search.")
 
 # Grounded answer generation (Version 3)
-from answer_generator import generate_answer
+from answer_generator import NO_MEMORY_ANSWER, generate_answer
 
 st.divider()
 
@@ -211,7 +210,7 @@ minimum_score = st.slider(
     "Minimum memory similarity (experimental)",
     min_value=0.0,
     max_value=1.0,
-    value=0.25,
+    value=config.retrieval.minimum_score,
     step=0.05,
     help=(
         "Higher values exclude more memories. This is a heuristic "
@@ -232,13 +231,10 @@ if st.button("Generate answer from memory"):
         else:
             try:
                 with st.spinner("Finding relevant memories..."):
-                    ranked = find_similar(
-                        answer_question, active_memories
-                    )
-                    selected = [
-                        item for item in ranked
-                        if item["similarity"] >= minimum_score
-                    ][:3]
+                    result = retrieval.search(answer_question, active_memories,
+                                              mode=retrieval_mode, minimum_score=minimum_score)
+                    selected = result.hits
+                show_retrieval_stats(result)
 
                 if not selected:
                     st.info(
@@ -247,13 +243,24 @@ if st.button("Generate answer from memory"):
                         "or lower the threshold."
                     )
                 else:
-                    with st.spinner("Generating with local Qwen..."):
+                    current = {m["id"]: m for m in read_memories(search_memories, "")}
+                    if any(current.get(item["memory"]["id"]) != item["memory"] for item in selected):
+                        st.warning("The selected memories changed. Search again before generating an answer.")
+                        st.stop()
+                    with st.spinner("Generating with local model..."):
                         answer = generate_answer(
                             answer_question,
                             [item["memory"] for item in selected],
+                            model=config.ollama.chat_model, client=client,
                         )
 
-                    st.write(answer)
+                    st.text(answer)
+                    cited_ids = {int(i) for i in re.findall(r"\[M(\d+)\]", answer, re.I)}
+                    evidence_ids = {item["memory"]["id"] for item in selected}
+                    if answer.strip().casefold() != NO_MEMORY_ANSWER.casefold() and (
+                        not cited_ids or not cited_ids.issubset(evidence_ids)
+                    ):
+                        st.warning("Citation check: missing or invalid memory IDs. Verify the answer against the evidence.")
 
                     with st.expander("See retrieved memory evidence"):
                         for item in selected:
@@ -269,9 +276,8 @@ if st.button("Generate answer from memory"):
             except Exception as error:
                 st.error(f"Answer generation failed: {error}")
                 st.info(
-                    "Check that Ollama is running and that both "
-                    "'all-minilm' and 'qwen2.5:1.5b' are installed "
-                    "(run 'ollama list' in Command Prompt)."
+                    f"Check Ollama and installed models: {config.ollama.embedding_model}, "
+                    f"{config.ollama.chat_model} (run ollama list)."
                 )
 
 # Controlled memory-impact pilot (Version 4, phase 1)
@@ -313,14 +319,14 @@ else:
                 with st.spinner("Running two local Qwen calls..."):
                     st.session_state["memory_pilot_result"] = (
                         run_memory_comparison(
-                            pilot_question, pilot_memory
+                            pilot_question, pilot_memory, model=config.ollama.chat_model, client=client
                         )
                     )
             except Exception as error:
                 st.error(f"Experiment failed: {error}")
                 st.info(
                     "Confirm that Ollama is running and "
-                    "'qwen2.5:1.5b' is installed."
+                    f"{config.ollama.chat_model} is installed."
                 )
 
     pilot_result = st.session_state.get("memory_pilot_result")
@@ -369,7 +375,7 @@ else:
 
 # V4 Phase 2: human-reviewed memory conflict handling
 from memory_conflicts import classify_pair
-from memory_staged import classify_pair_staged
+from memory_staged import classify_pair_staged, call_local_json
 from replacement_gate import classify_pair_guarded
 from memory_review_safety import (
     duplicate_risk_signals, replacement_risk_signals,
@@ -420,13 +426,13 @@ if st.button("Review possible conflicts"):
         if len(matches) > 10 and smart_classifier != "Manual review (no model)":
             st.info("This topic contains many active memories. AI comparison may take time; manual review is faster.")
         if smart_classifier == "Safety-gated experimental":
-            compare = classify_pair_guarded
+            compare = partial(classify_pair_guarded, classifier=partial(classify_pair, client=client))
         elif smart_classifier == "Two-stage experimental":
-            compare = classify_pair_staged
+            compare = partial(classify_pair_staged, caller=partial(call_local_json, client=client))
         elif smart_classifier == "Manual review (no model)":
             compare = None
         else:
-            compare = classify_pair
+            compare = partial(classify_pair, client=client)
         progress_bar = st.progress(0, text="Preparing all active memories for review.") if matches else None
         try:
             items, model_failed = prepare_review_items(

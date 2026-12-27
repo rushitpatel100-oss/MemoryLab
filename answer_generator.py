@@ -3,6 +3,7 @@
 import json
 import urllib.request
 
+from ollama_client import request_json
 from model_validation import chat_content, validate_text
 
 OLLAMA_CHAT_URL = "http://localhost:11434/api/chat"
@@ -24,7 +25,7 @@ SYSTEM_INSTRUCTIONS = (
 )
 
 
-def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty_context=False):
+def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty_context=False, client=None):
     """Return a response based only on selected active memory records.
 
     The retrieval stage chooses which memories to pass in; this function
@@ -68,14 +69,6 @@ def generate_answer(question, memories, model=DEFAULT_CHAT_MODEL, *, allow_empty
         },
     }
 
-    request = urllib.request.Request(
-        OLLAMA_CHAT_URL,
-        data=json.dumps(request_body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
-    with urllib.request.urlopen(request, timeout=180) as response:
-        result = json.load(response)
-
+    result = (client.chat(request_body) if client is not None
+              else request_json(OLLAMA_CHAT_URL, request_body, 180))
     return chat_content(result)

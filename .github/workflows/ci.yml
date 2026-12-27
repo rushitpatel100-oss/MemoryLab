@@ -1,0 +1,70 @@
+name: MemoryLab CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: macos-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install and check dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+          python -m pip freeze > installed-dependencies.txt
+      - name: Compile source
+        run: python -m compileall -q .
+      - name: Unit, integration and Streamlit UI tests
+        run: python -m unittest discover -s tests -v
+      - name: Release readiness and fictional regression benchmarks
+        run: |
+          python -m scripts.v1_release_readiness --skip-tests
+          python -m scripts.evaluate_downstream_memory
+          python -m scripts.run_evaluation_studio
+          python -m scripts.benchmark_retrieval --sizes 100 1000 10000
+      - name: Archive reproducible environment details
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependencies-${{ matrix.os }}-${{ matrix.python }}
+          path: installed-dependencies.txt
+          if-no-files-found: ignore
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pip check
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m unittest discover -s tests_e2e -v

@@ -3,6 +3,7 @@ import json
 import math
 import urllib.request
 
+from ollama_client import request_json
 from model_validation import validate_text
 
 
@@ -27,17 +28,11 @@ def validate_embeddings(embeddings, expected_count):
     return embeddings
 
 
-def get_embeddings(sentences):
+def get_embeddings(sentences, *, client=None):
     """Request and validate embedding vectors from the local Ollama API."""
-    data = {"model": "all-minilm", "input": sentences}
-    request = urllib.request.Request(
-        "http://localhost:11434/api/embed",
-        data=json.dumps(data).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST"
-    )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        result = json.load(response)
+    result = (client.embed(sentences) if client is not None else
+              request_json("http://localhost:11434/api/embed",
+                           {"model": "all-minilm", "input": sentences}, 120))
     if not isinstance(result, dict):
         raise ValueError("Ollama returned an invalid embedding response.")
     return validate_embeddings(result.get("embeddings"), len(sentences))

@@ -5,6 +5,7 @@ Facts are untrusted data; suggestions never modify stored memories.
 import json
 import urllib.request
 
+from ollama_client import request_json
 from model_validation import chat_content, validate_text
 
 from memory_text import is_same_stored_fact
@@ -38,7 +39,7 @@ SYSTEM_PROMPT = (
 )
 
 
-def classify_pair(old, new_topic, new_fact):
+def classify_pair(old, new_topic, new_fact, *, client=None):
     """Recommend a relationship; never update any memory itself."""
     if not old or not new_topic.strip() or not new_fact.strip():
         raise ValueError("Both memories must be provided.")
@@ -54,7 +55,7 @@ def classify_pair(old, new_topic, new_fact):
             "source": "local_rule",
         }
     body = {
-        "model": MODEL,
+        "model": client.settings.chat_model if client is not None else MODEL,
         "stream": False,
         "format": "json",
         "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 130},
@@ -68,15 +69,11 @@ def classify_pair(old, new_topic, new_fact):
         ],
     }
     validate_text(body["messages"][1]["content"], "Conflict review prompt", 12000)
-    request = urllib.request.Request(
-        CHAT_URL, data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"}, method="POST"
-    )
-    with urllib.request.urlopen(request, timeout=180) as response:
-        try:
-            data = json.loads(chat_content(json.load(response)))
-        except (ValueError, TypeError):
-            data = None
+    try:
+        result = client.chat(body) if client is not None else request_json(CHAT_URL, body, 180)
+        data = json.loads(chat_content(result))
+    except (ValueError, TypeError):
+        data = None
     try:
         if not isinstance(data, dict):
             raise ValueError("Expected object")

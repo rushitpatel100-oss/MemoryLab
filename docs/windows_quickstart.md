@@ -4,7 +4,7 @@ These instructions were prepared for a Windows local-first portfolio release. Th
 
 ## 1. Install dependencies
 
-Install **Python 3.10 or newer** and **GitHub Desktop**. Install Ollama from https://ollama.com/download; it runs the local embedding and answer models. Open GitHub Desktop, clone the MemoryLab repository, and choose **Repository → Open in your editor** or **Show in Explorer**. Open **Command Prompt** inside that folder (the folder containing `app.py`).
+Install **Python 3.11 or newer (3.12 recommended)** and **GitHub Desktop**. Install Ollama from https://ollama.com/download; it runs the local embedding and answer models. Open GitHub Desktop, clone the MemoryLab repository, and choose **Repository → Open in your editor** or **Show in Explorer**. Open **Command Prompt** inside that folder (the folder containing `app.py`).
 
 The repository is currently private. Access requires the owner's GitHub permissions until publication.
 

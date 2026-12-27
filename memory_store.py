@@ -7,20 +7,12 @@ from collections.abc import Iterable, Mapping
 
 from memory_text import is_same_stored_fact, normalize_topic
 
-SCHEMA_SQL = """
-CREATE TABLE IF NOT EXISTS memories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    topic TEXT NOT NULL,
-    fact TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    active INTEGER NOT NULL DEFAULT 1
-)
-"""
-REQUIRED_COLUMNS = {"id", "topic", "fact", "created_at", "active"}
+from database_schema import migrate
 
 
 def connect(db_path):
     conn = sqlite3.connect(db_path, timeout=10)
+    conn.execute("PRAGMA foreign_keys=ON")
     conn.row_factory = sqlite3.Row
     # Match historical topic spellings without rewriting existing history.
     conn.create_function("topic_key", 1, normalize_topic, deterministic=True)
@@ -30,10 +22,7 @@ def connect(db_path):
 def setup_database(db_path):
     """Initialize new stores; fail clearly on incompatible existing schemas."""
     with closing(connect(db_path)) as conn, conn:
-        conn.execute(SCHEMA_SQL)
-        columns = {row["name"]: row for row in conn.execute("PRAGMA table_info(memories)")}
-        if not REQUIRED_COLUMNS.issubset(columns) or columns["id"]["pk"] != 1:
-            raise ValueError("Incompatible memory database schema. Back up the database before migration.")
+        migrate(conn)
 
 
 def _validated_memory(topic: str, fact: str) -> tuple[str, str]:
@@ -96,6 +85,11 @@ def _require_current_review(existing, expected):
         raise ValueError("Active memories changed; please review again.")
 
 
+def _prune_inactive_embeddings(conn):
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='memory_embeddings'").fetchone():
+        conn.execute("DELETE FROM memory_embeddings WHERE memory_id IN (SELECT id FROM memories WHERE active=0)")
+
+
 def _insert(conn, topic, fact):
     cursor = conn.execute(
         "INSERT INTO memories (topic, fact, created_at, active) VALUES (?, ?, ?, 1)",
@@ -120,6 +114,7 @@ def save_baseline_memory(topic: str, fact: str, expected_ids: Iterable[int], *,
             raise ValueError("Explicit confirmation is required before bulk supersession.")
         conn.executemany("UPDATE memories SET active=0 WHERE id=?",
                          [(row["id"],) for row in existing])
+        _prune_inactive_embeddings(conn)
         return _insert(conn, topic, fact)
 
 
@@ -147,4 +142,5 @@ def save_reviewed_memory(topic: str, fact: str, decisions: Mapping[int, str],
             "UPDATE memories SET active=0 WHERE id=? AND active=1",
             [(mid,) for mid, action in decisions.items() if action == "supersede"],
         )
+        _prune_inactive_embeddings(conn)
         return _insert(conn, topic, fact)

@@ -5,7 +5,7 @@ from time import perf_counter
 from answer_generator import DEFAULT_CHAT_MODEL, generate_answer
 
 
-def run_memory_comparison(question, memory, model=DEFAULT_CHAT_MODEL):
+def run_memory_comparison(question, memory, model=DEFAULT_CHAT_MODEL, *, client=None):
     """Call the same local LLM with and without one provided memory.
 
     This experiment holds the prompt template and model options fixed,
@@ -21,13 +21,13 @@ def run_memory_comparison(question, memory, model=DEFAULT_CHAT_MODEL):
 
     start = perf_counter()
     without_answer = generate_answer(
-        question, [], model=model, allow_empty_context=True
+        question, [], model=model, allow_empty_context=True, client=client
     )
     without_time = perf_counter() - start
 
     start = perf_counter()
     with_answer = generate_answer(
-        question, [memory], model=model, allow_empty_context=True
+        question, [memory], model=model, allow_empty_context=True, client=client
     )
     with_time = perf_counter() - start
 

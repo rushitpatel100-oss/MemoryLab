@@ -10,7 +10,7 @@
 
 MemoryLab investigates an important GenAI engineering question: **when should an assistant retrieve, update, or suppress a remembered fact?** We are building simple baselines first, then comparing them against a proposed utility-based memory policy.
 
-> **Current status: Experiment 023 — Manual V1.0 acceptance FAIL at memory history (UI06), fix committed; retest pending.** Earlier local engineering checks passed **7/7 with 276/276 unit tests**, but the manual demo unexpectedly showed *only the front-desk fact active*, with the three expected workshop/projector records superseded. A broad-topic baseline save could cause that state; how it was triggered remains **unconfirmed**. In isolated demo mode, the Section 1 overwrite action is now blocked **both in the UI and inside a SQLite transaction**, even with acknowledgement. Six extra tests bring the expected next suite to **295** (previous 289 not independently rerun). This is **not yet a verified V1.0 release**. See [Experiment 023](docs/experiment_023_results.md) and [manual acceptance](docs/v1_manual_acceptance.md).
+> **Current status: Experiment 023 — Manual V1.0 acceptance FAIL at memory history (UI06), fix committed; retest pending.** Earlier local engineering checks passed **7/7 with 276/276 unit tests**, but the manual demo unexpectedly showed *only the front-desk fact active*, with the three expected workshop/projector records superseded. A broad-topic baseline save could cause that state; how it was triggered remains **unconfirmed**. In isolated demo mode, the Section 1 overwrite action is now blocked **both in the UI and inside a SQLite transaction**, even with acknowledgement. Six extra tests bring the expected next suite to **295** (previous 289 not independently rerun). This is **not yet a verified V1.0 release**. See [Experiment 023](experiment_023_results.md) and [manual acceptance](v1_manual_acceptance.md).
 
 ## Features
 
@@ -119,7 +119,7 @@ This small, **manual** experiment is not yet a learned policy. The no-memory bas
 5. Read the two results side by side and manually decide which answer is supported by the fictional fact.
 6. Optionally download the JSON result. It includes the memory and answer texts, so **don't commit it or publish it with personal data**.
 
-See [the guided pilot](docs/ablation_pilot.md), [Experiment 004 results](docs/experiment_004_results.md), and [Experiment 005 protocol](docs/experiment_005_protocol.md).
+See [the guided pilot](ablation_pilot.md), [Experiment 004 results](experiment_004_results.md), and [Experiment 005 protocol](experiment_005_protocol.md).
 
 
 ### Windows SQLite file-lock fix (Python 3.14)
@@ -130,7 +130,7 @@ If early V4 installations showed `PermissionError: [WinError 32]` during unit-te
 
 No new models or packages are needed. In section **7. Smart Memory Review**, propose a new fact and click **Review possible conflicts**. Qwen provides a recommendation for each active memory in the exact same topic; **Keep both** is selected by default. Confirm each action before saving. Section 1 remains a deliberately simplistic overwrite baseline.
 
-Follow the [conflict-review experiment guide](docs/conflict_review.md) to test Bristol → York updates and simultaneous work/home locations. The second test revealed an `uncertain` label for compatible facts; this is documented as a classification error and motivated a prompt revision. The first prototype limits same-topic reviews to at most 10 active memories.
+Follow the [conflict-review experiment guide](conflict_review.md) to test Bristol → York updates and simultaneous work/home locations. The second test revealed an `uncertain` label for compatible facts; this is documented as a classification error and motivated a prompt revision. The first prototype limits same-topic reviews to at most 10 active memories.
 
 ## Test four-way classification — V4 Phase 3
 
@@ -162,7 +162,7 @@ Optional result export (the folder is gitignored):
 python -m scripts.run_conflict_benchmark --output results/raw/conflicts.json
 ~~~
 
-The benchmark only calls the local classifier, **never your SQLite database**, and does not upload anything. It is an **author-labelled development smoke test**, not a held-out accuracy result. See the [benchmark guide](docs/conflict_benchmark.md), [case definitions](benchmarks/conflict_cases.json), and [Experiments 006](docs/experiment_006_results.md) and [007](docs/experiment_007_results.md) for live results and disputed labels.
+The benchmark only calls the local classifier, **never your SQLite database**, and does not upload anything. It is an **author-labelled development smoke test**, not a held-out accuracy result. See the [benchmark guide](conflict_benchmark.md), [case definitions](../benchmarks/conflict_cases.json), and [Experiments 006](experiment_006_results.md) and [007](experiment_007_results.md) for live results and disputed labels.
 
 ## Compare classifiers — V4 Phase 4
 
@@ -198,7 +198,7 @@ python -m scripts.compare_classifiers --output results/raw/staged_comparison.jso
 
 The comparison code **never opens or edits your SQLite memory database**. It reports matches with author labels, how often non-replacement facts were wrongly marked `replaces`, and cumulative local inference time. It does **not** make an unqualified accuracy claim. The new cases were constructed after seeing development errors, so they are not independently labelled or a definitive blind test.
 
-Read [the staged-classifier protocol](docs/staged_classifier.md), [the new 16 cases](benchmarks/conflict_eval_v1.json), and [Experiment 008](docs/experiment_008_results.md) for the first four-case comparative observations.
+Read [the staged-classifier protocol](staged_classifier.md), [the new 16 cases](../benchmarks/conflict_eval_v1.json), and [Experiment 008](experiment_008_results.md) for the first four-case comparative observations.
 
 ## Replacement-evidence safeguard — V4 Phase 5
 
@@ -224,7 +224,7 @@ Run all 16 and save a local report if useful:
 python -m scripts.compare_replacement_gate --output results/raw/gate.json
 ~~~
 
-The script never opens the SQLite database and calls Qwen **once per case**, not once for each variant. It reports both false replacement suggestions and **genuine replacements missed** by the narrow gate. The examples were already inspected when the rule was designed; this is not a held-out accuracy estimate. See the [replacement-gate protocol](docs/replacement_gate.md).
+The script never opens the SQLite database and calls Qwen **once per case**, not once for each variant. It reports both false replacement suggestions and **genuine replacements missed** by the narrow gate. The examples were already inspected when the rule was designed; this is not a held-out accuracy estimate. See the [replacement-gate protocol](replacement_gate.md).
 
 ## Phase 6 — Blind review before model evaluation
 
@@ -264,7 +264,7 @@ python -m scripts.evaluate_review_v1
 
 The evaluator calls local Qwen once per pair and applies the gate to that **same** response. It reports agreement with your labels, incorrect replacement suggestions, missed genuine updates, and a confusion matrix in the saved JSON.
 
-The labels and results stay under `results/raw/`, excluded from GitHub, and neither script reads or writes your SQLite memories. Details are in [the blinded-review protocol](docs/blind_review.md) and the [Experiment 010 results](docs/experiment_010_results.md).
+The labels and results stay under `results/raw/`, excluded from GitHub, and neither script reads or writes your SQLite memories. Details are in [the blinded-review protocol](blind_review.md) and the [Experiment 010 results](experiment_010_results.md).
 
 ## Phase 7 — Second reviewer and adjudication
 
@@ -311,7 +311,7 @@ python -m scripts.adjudicate_reviews --status
 python -m scripts.adjudicate_reviews --lock
 ~~~
 
-Adjudication can **defer** cases that lack evidence; it does not silently change the original scores or labels. Outputs remain local under `results/raw/`, excluded from GitHub, and contain only fictional cases if you use the supplied dataset. See [Phase 7 methodology and instructions](docs/multirater_review.md).
+Adjudication can **defer** cases that lack evidence; it does not silently change the original scores or labels. Outputs remain local under `results/raw/`, excluded from GitHub, and contain only fictional cases if you use the supplied dataset. See [Phase 7 methodology and instructions](multirater_review.md).
 
 ### Correction utility for unfinished adjudications
 
@@ -329,7 +329,7 @@ Expected **83 offline tests** (up from 81). Resume pending cases with `python -m
 
 The owner has now completed the 8 flagged adjudication cases, producing `review_v1_adjudicated_summary.json`. First and second review labels agreed **18/20**. The final labels changed **B04** from coexists to duplicate, and **B07** from uncertain to coexists. Reusing the original Qwen predictions gives **14/20 agreement raw** and **13/20 gated**; the guarded system still made **0 false replacement recommendations** against final labels, compared with **5** for raw Qwen, but withheld **1 of 7** labelled genuine updates.
 
-The summary contains unresolved conceptual tensions, especially B07, B10, B15 and B18. These warrant rubric review rather than silently relabelling the dataset. See the [full Experiment 011 analysis](docs/experiment_011_results.md).
+The summary contains unresolved conceptual tensions, especially B07, B10, B15 and B18. These warrant rubric review rather than silently relabelling the dataset. See the [full Experiment 011 analysis](experiment_011_results.md).
 
 To reproduce the descriptive scoring locally **without Ollama**, retain the original two JSON exports in `results/raw/` and run:
 
@@ -354,7 +354,7 @@ Step 1 creates a separate AI draft file. Step 2 opens the Streamlit dashboard: s
 
 When all 24 have signoffs, use the dashboard's **Download complete human-reviewed AI report** control. You can also save a versioned Markdown report locally in `results/raw/`, with source AI labels, final human-reviewed answers and an audit trail of changes in a separate JSON file. Your original four Reviewer A answers are not changed or silently reclassified.
 
-**Research provenance matters:** Final wording should be **AI-generated annotations, human-verified/corrected**. Cases approved in bulk are marked as *bulk-attested*, not *individually annotated by a human*. A model cannot create independent human ground truth by writing natural-sounding prose. See [signoff and report instructions](docs/human_verification.md).
+**Research provenance matters:** Final wording should be **AI-generated annotations, human-verified/corrected**. Cases approved in bulk are marked as *bulk-attested*, not *individually annotated by a human*. A model cannot create independent human ground truth by writing natural-sounding prose. See [signoff and report instructions](human_verification.md).
 
 ### Fast path — automatic AI review (no more manual labelling)
 
@@ -374,12 +374,12 @@ python -m scripts.auto_review_holdout_v2 --status
 
 If a different locally installed judge model is available, `--model MODEL_NAME` can be specified **before the first automatic run**; an existing report is intentionally tied to its original model and cannot silently be overwritten. No new software or subscription is required for the default command.
 
-**Research warning:** This is AI-assisted *triage*, **not an independent human study**. Qwen auto-labelling the same data on which Qwen is evaluated would be circular. The existing `evaluate_holdout_v2` refuses these AI drafts as A/B labels. For externally credible accuracy, independent human reviews are still necessary. For development and a portfolio demonstration, this automatic output can help identify ambiguous cases quickly. See the [automatic review guide](docs/auto_review.md).
+**Research warning:** This is AI-assisted *triage*, **not an independent human study**. Qwen auto-labelling the same data on which Qwen is evaluated would be circular. The existing `evaluate_holdout_v2` refuses these AI drafts as A/B labels. For externally credible accuracy, independent human reviews are still necessary. For development and a portfolio demonstration, this automatic output can help identify ambiguous cases quickly. See the [automatic review guide](auto_review.md).
 
 
 We have stopped tuning the classifier on the 20 previously examined cases. Instead, Phase 8 supplies **24 new fictional memory pairs with no answers** and a clearer human annotation rubric. The models and SQLite records are unchanged.
 
-Read the **[decision rubric v2](docs/label_rubric_v2.md)** before making any labels. It asks whether the facts concern the same entity, same specific attribute, whether the old fact is *known* outdated, and whether a specific new value is *known*. These axes are separate from the four-way relationship and storage recommendation.
+Read the **[decision rubric v2](label_rubric_v2.md)** before making any labels. It asks whether the facts concern the same entity, same specific attribute, whether the old fact is *known* outdated, and whether a specific new value is *known*. These axes are separate from the four-way relationship and storage recommendation.
 
 After **Fetch origin → Pull origin**, start by checking offline tests:
 
@@ -418,7 +418,7 @@ python -m scripts.evaluate_holdout_v2
 
 The evaluator **refuses to run with an unlocked review** and never reads the SQLite memory database. It runs the unchanged Qwen classifier once per pair, applies the unchanged gate to the same prediction, and measures performance only where reviewers' labels agree. Disagreements are reported separately, not treated as gold labels. It refuses to overwrite an earlier local result.
 
-Documentation: [Phase 8 review instructions](docs/phase8_protocol.md).
+Documentation: [Phase 8 review instructions](phase8_protocol.md).
 
 ## Phase 9 — Evidence-first automatic reviewer (experimental)
 
@@ -438,7 +438,7 @@ Expected **161 offline test methods** (145 before V4, plus 16 new). The tests an
 
 The reviewer saves progress one case at a time in `results/raw/holdout_v2_ai_review_v3.json`. Running the same command again resumes remaining cases. The comparison requires your **original** `results/raw/holdout_v2_ai_review.json` and creates distinct local `phase9_ai_comparison.json` / `.md` files; it refuses to overwrite a prior comparison. **Do not rerun the old reviewer to replace its historical output.**
 
-**Research limit:** H01–H24 have already been exposed to previous AI outputs and human edits. A different distribution of labels is *not* evidence of accuracy improvement. Future accuracy tests require newly authored cases and independent blind human labels. See [Phase 9 protocol](docs/phase9_protocol.md).
+**Research limit:** H01–H24 have already been exposed to previous AI outputs and human edits. A different distribution of labels is *not* evidence of accuracy improvement. Future accuracy tests require newly authored cases and independent blind human labels. See [Phase 9 protocol](phase9_protocol.md).
 
 ## Experiment 013 follow-up — all-uncertain Phase 9 diagnosis
 
@@ -450,7 +450,7 @@ After **Fetch origin → Pull origin**, run the new standalone analysis on the e
 python -m scripts.diagnose_phase9
 ~~~
 
-It writes `results/raw/phase9_failure_diagnostics.md` without making new Ollama calls. The report counts invalid/missing source quote evidence, uncertainty in each of the five evidence axes and repeated warnings. The cause of the model's 24 abstentions remains **unconfirmed until that evidence is inspected**. See [Experiment 013](docs/experiment_013_results.md).
+It writes `results/raw/phase9_failure_diagnostics.md` without making new Ollama calls. The report counts invalid/missing source quote evidence, uncertainty in each of the five evidence axes and repeated warnings. The cause of the model's 24 abstentions remains **unconfirmed until that evidence is inspected**. See [Experiment 013](experiment_013_results.md).
 
 ## Experiment 014 — Phase 9 evidence failure diagnosed; V4 proposed
 
@@ -468,7 +468,7 @@ python -m scripts.compare_v3_v4
 
 The expected offline suite is **169 test methods** (161 before the safety audit, plus 8 new). These tests and real Ollama calls haven't been run on the user's laptop yet. The V4 run saves to `results/raw/holdout_v2_ai_review_v4.json`; the comparator saves `results/raw/phase9_v4_diagnostic.md`. Both reuse **previously exposed fictional cases**, so a more diverse label distribution would **not** prove better accuracy. For rigorous evaluation use fresh independently labelled examples.
 
-See [Experiment 014](docs/experiment_014_results.md).
+See [Experiment 014](experiment_014_results.md).
 
 ## Experiment 015 — V4 false duplicates and safe review
 
@@ -478,7 +478,7 @@ The V4 diagnostic returned seven unflagged duplicate proposals. **H18 (rosemary 
 python -m scripts.audit_review_v4
 ```
 
-Output: `results/raw/phase9_v4_safety_audit.md`. This command needs the **existing complete V4 AI JSON** saved locally, makes **no new Ollama calls**, and never modifies either review JSON or SQLite. The expected suite is now **177 offline tests** (8 new reusable caution tests). Its warning heuristics are not a substitute for independent human labels. See [Experiment 015](docs/experiment_015_results.md).
+Output: `results/raw/phase9_v4_safety_audit.md`. This command needs the **existing complete V4 AI JSON** saved locally, makes **no new Ollama calls**, and never modifies either review JSON or SQLite. The expected suite is now **177 offline tests** (8 new reusable caution tests). Its warning heuristics are not a substitute for independent human labels. See [Experiment 015](experiment_015_results.md).
 
 ## Experiment 016 — Safer suggestions in the live review screen
 
@@ -489,7 +489,7 @@ python -m unittest discover -s tests -v
 python -m streamlit run app.py
 ```
 
-Expected **177 offline test methods** (eight new; local execution pending). See [Experiment 016](docs/experiment_016_results.md). **Next research milestone:** genuinely new fictional cases and a downstream memory-answer evaluation, not more tuning against H01–H24.
+Expected **177 offline test methods** (eight new; local execution pending). See [Experiment 016](experiment_016_results.md). **Next research milestone:** genuinely new fictional cases and a downstream memory-answer evaluation, not more tuning against H01–H24.
 
 ## Phase 10 — Memory preservation and answer outcomes
 
@@ -520,7 +520,7 @@ python -m scripts.evaluate_semantic_outcomes
 
 Report: `results/raw/phase10_semantic_reviewed.md`. Both LLM runs are **resumable**: each completed fictional scenario is saved as it finishes, so you can run the same command again. For an initial small trial, append `--limit 3` and then remove it to finish. To compare all three policies with local models, add `--policy all` to either command.
 
-**Limits:** The reference storage actions and expected answer strings were authored in the project. An exact state match for the reviewed reference policy is a correctness check of the *scripted storage operation*, not classifier accuracy. Generated answers are graded with crude literal-keyword/abstention checks and should be inspected manually. The new cases are not a blinded independent benchmark. See [Phase 10 protocol](docs/phase10_protocol.md).
+**Limits:** The reference storage actions and expected answer strings were authored in the project. An exact state match for the reviewed reference policy is a correctness check of the *scripted storage operation*, not classifier accuracy. Generated answers are graded with crude literal-keyword/abstention checks and should be inspected manually. The new cases are not a blinded independent benchmark. See [Phase 10 protocol](phase10_protocol.md).
 
 ## Experiment 017 / Phase 11 — Stop fabricated answers, not useful information
 
@@ -534,7 +534,7 @@ python -m scripts.audit_phase10_answers
 python -m scripts.evaluate_answer_evidence
 ```
 
-Expected **253** offline test methods. The audit is model-free, and the last command uses local Ollama plus the real `all-minilm` ranker on temporary synthetic memories. Outputs go to new `results/raw/phase10_*_audit.*` and `phase11_*` files; no prior results or personal memories are changed. See [Phase 11 protocol](docs/phase11_protocol.md) and [Experiment 017 analysis](docs/experiment_017_results.md).
+Expected **253** offline test methods. The audit is model-free, and the last command uses local Ollama plus the real `all-minilm` ranker on temporary synthetic memories. Outputs go to new `results/raw/phase10_*_audit.*` and `phase11_*` files; no prior results or personal memories are changed. See [Phase 11 protocol](phase11_protocol.md) and [Experiment 017 analysis](experiment_017_results.md).
 
 ## Experiment 018 / Phase 12 — Diagnose extractive over-abstention
 
@@ -543,7 +543,7 @@ The uploaded Phase 11 results show **23 unnecessary abstentions out of 27 answer
     python -m unittest discover -s tests -v
     python -m scripts.probe_answer_novelty
 
-Expected suite **239 tests** (11 new, not locally verified). Output: results/raw/phase12_answer_novelty_probe.md and .json. A flag is not proof of an error and an unflagged answer is not proof of correctness. See [Experiment 018](docs/experiment_018_results.md) and [Phase 12 protocol](docs/phase12_protocol.md).
+Expected suite **239 tests** (11 new, not locally verified). Output: results/raw/phase12_answer_novelty_probe.md and .json. A flag is not proof of an error and an unflagged answer is not proof of correctness. See [Experiment 018](experiment_018_results.md) and [Phase 12 protocol](phase12_protocol.md).
 
 ## Experiment 019 / Phase 13 — New answer-support stress test
 
@@ -562,11 +562,11 @@ Expected **276 offline tests** (14 new; not run on the owner's computer). In the
 python -m scripts.evaluate_answer_challenge
 ```
 
-Result: `results/raw/phase13_probe_evaluation.md`, plus JSON, both local and private. This is a curated probe stress test, not Qwen model accuracy or independently sourced ground truth. See [Phase 13 protocol](docs/phase13_protocol.md).
+Result: `results/raw/phase13_probe_evaluation.md`, plus JSON, both local and private. This is a curated probe stress test, not Qwen model accuracy or independently sourced ground truth. See [Phase 13 protocol](phase13_protocol.md).
 
 ## Experiment 020 / Phase 14 — Whole-claim verification, research only
 
-The prior lexical screen identified **10 of 22** unsupported answers but missed **12**, often because an old value or wrong person's detail already appeared in the memories. It also flagged three legitimate paraphrases/affirmations. See [Experiment 020](docs/experiment_020_results.md).
+The prior lexical screen identified **10 of 22** unsupported answers but missed **12**, often because an old value or wrong person's detail already appeared in the memories. It also flagged three legitimate paraphrases/affirmations. See [Experiment 020](experiment_020_results.md).
 
 Instead of continuing to add keywords, try a **separate optional local semantic verifier** using the *same locked Phase 13 human-reviewed signoff*. It judges the entire candidate answer with respect to the right entity, date, attribute and negation; saves raw Qwen replies and quote-validation warnings; and marks uncertain decisions as *deferred* rather than correct.
 
@@ -576,7 +576,7 @@ python -m scripts.evaluate_semantic_verifier --limit 4
 python -m scripts.evaluate_semantic_verifier
 ```
 
-Expected suite **276 offline tests** (11 new; execution on local Windows remains unverified). The final comparison is written to `results/raw/phase14_semantic_verifier_comparison.md`. **No new review session is necessary** if the original Phase 13 signoff is already locked. No code changes to the live answer generator or SQLite. See [Phase 14 protocol](docs/phase14_protocol.md).
+Expected suite **276 offline tests** (11 new; execution on local Windows remains unverified). The final comparison is written to `results/raw/phase14_semantic_verifier_comparison.md`. **No new review session is necessary** if the original Phase 13 signoff is already locked. No code changes to the live answer generator or SQLite. See [Phase 14 protocol](phase14_protocol.md).
 
 ## Experiment 021 — Preparing an honest portfolio V1.0
 
@@ -590,7 +590,7 @@ python -m scripts.v1_release_readiness --check-models
 
 Expected **276 unit-test methods** (264 before this stage, 12 added); latest execution on your PC is unverified. The tool checks the actual unit suite, isolated SQLite keep/supersede/duplicate protection, UI guard, dependencies and local Ollama tags. It writes numbered files under `results/raw/v1_release_readiness_*.md` and never reads the personal database.
 
-**Upload the newest readiness report**, then complete the manual Streamlit demo and privacy checklist in [V1.0 release gate](docs/v1_release_gate.md). No release tag exists yet.
+**Upload the newest readiness report**, then complete the manual Streamlit demo and privacy checklist in [V1.0 release gate](v1_release_gate.md). No release tag exists yet.
 
 ## Experiment 023 — Manual acceptance failed; safe demo retry
 
@@ -603,7 +603,7 @@ python -m scripts.v1_release_readiness --check-models
 python -m scripts.launch_v1_demo
 ```
 
-Expected **295 tests** (prior observed pass: 276; 19 newer tests not yet run). If a port is unavailable, use a different free port and confirm the **ISOLATED DEMO MODE** banner. Complete the [manual acceptance walkthrough](docs/v1_manual_acceptance.md) and preserve actual failures in the report. See [Experiment 023](docs/experiment_023_results.md).
+Expected **295 tests** (prior observed pass: 276; 19 newer tests not yet run). If a port is unavailable, use a different free port and confirm the **ISOLATED DEMO MODE** banner. Complete the [manual acceptance walkthrough](v1_manual_acceptance.md) and preserve actual failures in the report. See [Experiment 023](experiment_023_results.md).
 ## Experiment 022 — Final UI acceptance before V1.0
 
 Your first release-readiness report passed **all seven engineering checks** and **276 unit tests**. The new isolated demo and QA recorder add 13 regression tests (**289 expected; rerun required**). Use the disposable demo to avoid altering existing memories:
@@ -613,7 +613,7 @@ python -m scripts.v1_release_readiness --check-models
 python -m scripts.launch_v1_demo
 ```
 
-Follow [the fictional manual walkthrough](docs/v1_manual_acceptance.md). Stop the demo using Ctrl+C, and save the real observations:
+Follow [the fictional manual walkthrough](v1_manual_acceptance.md). Stop the demo using Ctrl+C, and save the real observations:
 
 ```bat
 python -m scripts.record_v1_manual_qa
@@ -717,7 +717,7 @@ Upload the numbered `results/raw/v1_manual_acceptance_001.md`. These are release
 
 **Planned measures:** accuracy on held-out synthetic user histories, contradiction rate, false forgetting, retrieval relevance, inference latency, and computational cost.
 
-Read the full [research plan](docs/research_plan.md).
+Read the full [research plan](research_plan.md).
 
 ## Roadmap
 

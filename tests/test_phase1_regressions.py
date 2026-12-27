@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from threading import Barrier
 from unittest.mock import patch
@@ -35,7 +36,7 @@ class StorageRegressionTests(unittest.TestCase):
         setup_database(self.db)
 
     def test_legacy_normalized_topic_participates_in_review(self):
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn, conn:
             conn.execute("INSERT INTO memories(topic,fact,created_at) VALUES(?,?,?)",
                          (" Ｍeeting  room ", "The room is blue.", "old"))
         with self.assertRaisesRegex(ValueError, "Active memories changed"):
@@ -85,12 +86,12 @@ class StorageRegressionTests(unittest.TestCase):
 
     def test_incompatible_database_schema_fails_without_mutating_history(self):
         broken = self.db.with_name("broken.sqlite3")
-        with sqlite3.connect(broken) as conn:
+        with closing(sqlite3.connect(broken)) as conn, conn:
             conn.execute("CREATE TABLE memories(id INTEGER PRIMARY KEY, fact TEXT)")
             conn.execute("INSERT INTO memories(fact) VALUES ('old')")
         with self.assertRaisesRegex(ValueError, "Incompatible"):
             setup_database(broken)
-        with sqlite3.connect(broken) as conn:
+        with closing(sqlite3.connect(broken)) as conn, conn:
             self.assertEqual(conn.execute("SELECT fact FROM memories").fetchone(), ("old",))
 
 

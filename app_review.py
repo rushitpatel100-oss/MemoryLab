@@ -80,7 +80,7 @@ for case in cases:
         "Final label": final["final"]["label"] if final else "Pending",
         "Approval": final["method"] if final else "Pending",
     })
-st.dataframe(rows, use_container_width=True, hide_index=True)
+st.dataframe(rows, width="stretch", hide_index=True)
 
 st.subheader("Approve unchanged, unflagged cases together")
 st.write(
