@@ -1,8 +1,10 @@
 # MemoryLab — Portfolio description
 
-## Short resume bullet
+## Resume bullets
 
-Built **MemoryLab**, a local-first AI memory research application using Python, Streamlit, SQLite and Ollama; implemented semantic retrieval, evidence-visible Qwen answers, and human-controlled memory updates with transactional duplicate and stale-review safeguards, supported by 295 owner-reported passing unit tests and documented failure analysis.
+- Built a local-first AI memory QA workspace with Python, Streamlit, SQLite and Ollama, implementing versioned storage and transactional human review to prevent duplicate and stale memory updates while retaining compatible facts.
+- Implemented keyword, semantic and hybrid retrieval with model-aware embedding caching; a deterministic 10,000-record synthetic benchmark reduced warm-query embedding inputs from 10,001 to 1, without claiming measured inference speedup.
+- Developed a regression evaluation studio with labelled retrieval and abstention cases, citation checks, human evidence review and report exports; added cross-platform automated tests, desktop/mobile browser regression checks and GitHub Actions demo recording.
 
 ## Project overview for a portfolio page
 
@@ -14,10 +16,10 @@ The accompanying reproducible experiments document important limitations as well
 
 **Technologies:** Python, SQLite, Streamlit, Ollama, Qwen 2.5, all-minilm, GitHub, unittest.
 
-**Validation:** 295 local unit tests reported passing; a subsequent fictional-data manual walkthrough reported successful selective updates, retrieval and an unsupported-question abstention. These checks do **not** establish independent model accuracy.
+**Validation:** Cross-platform unit and integration tests, Streamlit AppTest, real Chromium browser tests and a recorded fictional-data walkthrough. See the current GitHub CI results for counts. These checks do **not** establish independent model accuracy.
 
 ## Recruiter demo summary
 
 A three-to-five-minute screen recording can show a fictional venue moving from Maple Room to Cedar Room while an unrelated projector fact stays active, followed by evidence-based question answering and the limits of small-LLM verification.
 
-Use [the storyboard](demo_storyboard.md) to produce the video. Do not claim that a recording exists until it has actually been produced.
+Watch the [automated short demo](https://github.com/rushitpatel100-oss/MemoryLab/raw/main/assets/demo.webm) or use [the longer storyboard](demo_storyboard.md) for a narrated, model-backed walkthrough.

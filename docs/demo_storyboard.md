@@ -1,4 +1,6 @@
-# MemoryLab — 3–5 minute portfolio demonstration
+# MemoryLab — Optional 3–5 minute narrated demonstration
+
+The automated [30–45 second recording](https://github.com/rushitpatel100-oss/MemoryLab/raw/main/assets/demo.webm) is a shorter, offline walkthrough. Run `npm run record-demo` to regenerate it using the isolated launcher; see the README for dependencies. The longer storyboard below is optional and includes live-model checks.
 
 **Use the disposable demo only.** Start with `python -m scripts.launch_v1_demo` and check the **ISOLATED DEMO MODE** banner. Never include real people, private memories, browser accounts or credentials in a recording.
 
@@ -51,4 +53,4 @@ Finish: “This is a working, local-first research demonstrator with human-contr
 - Show the demo banner and the three memory states.
 - Keep the video under five minutes; crop out personal tabs and desktop identifiers.
 - If a model answer is incorrect, **disclose it** rather than editing the result to look accurate.
-- Link the finished video from the README **only after it exists**; do not add a broken or placeholder link.
+- The automated WebM is linked at the top of the README and refreshed by CI. Verify the recording before publishing any separately narrated video.

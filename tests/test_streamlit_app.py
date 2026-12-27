@@ -73,6 +73,37 @@ class StreamlitAppTests(unittest.TestCase):
         app.text_area(key="search_question").set_value("Changed question").run()
         self.assertTrue(any("Inputs changed" in x.value for x in app.markdown))
 
+    def test_search_result_invalidated_even_when_old_hits_unchanged(self):
+        self.seed()
+        app = self.app("02_Ask.py")
+        app.text_area(key="search_question").set_value("Where is telescope?")
+        self.click(app, "Find related memories")
+        self.assertTrue(any("Telescope is on the roof." in x.value for x in app.text))
+        save_reviewed_memory("Equipment", "The telescope has a spare lens.", {}, [], self.db)
+        app.run()
+        self.assertTrue(any("Active memories changed" in x.value for x in app.warning))
+        self.assertFalse(any("Telescope is on the roof." in x.value for x in app.text))
+        self.click(app, "Find related memories")
+        self.assertTrue(any("spare lens" in x.value for x in app.text))
+
+    def test_empty_result_invalidated_when_first_memory_created(self):
+        app = self.app("02_Ask.py")
+        app.text_area(key="search_question").set_value("Where is telescope?")
+        self.click(app, "Find related memories")
+        self.assertTrue(any("No active memories" in x.value for x in app.markdown))
+        self.seed()
+        app.run()
+        self.assertTrue(any("Active memories changed" in x.value for x in app.warning))
+
+    def test_answer_with_malformed_citation_has_feedback(self):
+        self.seed()
+        app = self.app("02_Ask.py")
+        app.text_area(key="answer_question").set_value("Where is telescope?")
+        with patch("ui.ask.generate_answer", return_value="On roof [M" + "9" * 5000 + "]"):
+            self.click(app, "Generate answer from memory")
+        self.assertFalse(app.exception)
+        self.assertTrue(any("Citation check" in x.value for x in app.warning))
+
     def test_answer_connection_failure_has_recovery(self):
         self.seed()
         app = self.app("02_Ask.py")
@@ -82,6 +113,9 @@ class StreamlitAppTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Answer generation failed" in x.value for x in app.error))
         self.assertTrue(any("Start Ollama" in x.value for x in app.caption))
+        app.run()
+        self.assertTrue(any("Answer generation failed" in x.value for x in app.error))
+        self.assertFalse(any("No answer yet" in x.value for x in app.markdown))
 
     def test_studio_runs_without_ollama(self):
         app = self.app("01_Evaluation_Studio.py")

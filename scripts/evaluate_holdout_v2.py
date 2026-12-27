@@ -15,7 +15,7 @@ from pathlib import Path
 from memory_conflicts import MODEL
 from scripts.evaluate_review_v1 import paired_predict, score
 from scripts.review_holdout_v2 import (
-    REVIEW_PATHS, consistency_warnings, load_local_cases, load_rater,
+    consistency_warnings, load_local_cases, load_rater,
 )
 
 ROOT = Path(__file__).resolve().parents[1]

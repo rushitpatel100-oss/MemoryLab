@@ -11,7 +11,7 @@ from time import perf_counter
 
 from memory_text import normalize_topic
 from memory_store import connect
-from model_validation import validate_text
+from model_validation import MAX_TOPIC_CHARS, MAX_FACT_CHARS, MAX_QUESTION_CHARS, validate_text
 from runtime_config import RetrievalSettings
 from semantic_search import cosine_similarity, validate_embeddings
 
@@ -19,8 +19,8 @@ STOP_WORDS = frozenset("a an and are as at be by can did do does for from had ha
 
 
 def memory_text(record):
-    topic = validate_text(record["topic"], "Memory topic", 512)
-    fact = validate_text(record["fact"], "Memory fact", 12000)
+    topic = validate_text(record["topic"], "Memory topic", MAX_TOPIC_CHARS)
+    fact = validate_text(record["fact"], "Memory fact", MAX_FACT_CHARS)
     return f"{topic}: {fact}"
 
 
@@ -115,7 +115,7 @@ class RetrievalService:
             raise ValueError("Invalid retrieval settings.")
         if not 1 <= self.settings.batch_size <= 256:
             raise ValueError("Invalid embedding batch size.")
-        question = validate_text(question, "Question", 4000)
+        question = validate_text(question, "Question", MAX_QUESTION_CHARS)
         records = list(memories)
         if not question.strip() or not records:
             return RetrievalResult([], mode, len(records))

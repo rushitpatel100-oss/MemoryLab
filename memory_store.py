@@ -4,8 +4,11 @@ import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
 from collections.abc import Iterable, Mapping
+import hashlib
+import json
 
 from memory_text import is_same_stored_fact, normalize_topic
+from model_validation import MAX_TOPIC_CHARS, MAX_FACT_CHARS, validate_text
 
 from database_schema import migrate
 
@@ -25,12 +28,15 @@ def setup_database(db_path):
         migrate(conn)
 
 
-def _validated_memory(topic: str, fact: str) -> tuple[str, str]:
+def validate_memory_input(topic: str, fact: str) -> tuple[str, str]:
+    """Apply the same limits used by retrieval before accepting a write."""
     if not isinstance(topic, str) or not isinstance(fact, str):
         raise ValueError("Topic and fact must be text.")
     topic, fact = normalize_topic(topic), fact.strip()
     if not topic or not fact:
         raise ValueError("Topic and fact must not be blank.")
+    validate_text(topic, "Memory topic", MAX_TOPIC_CHARS)
+    validate_text(fact, "Memory fact", MAX_FACT_CHARS)
     return topic, fact
 
 
@@ -75,6 +81,18 @@ def search_memories(topic: str, db_path="memorylab.db") -> list[dict]:
         return [dict(row) for row in rows]
 
 
+def active_memory_digest(records: Iterable[Mapping]) -> str:
+    """Stable fingerprint of the complete candidate set, including empty sets.
+
+    Comparing only returned hits misses new candidates and empty-result changes.
+    Sort by ID so display order does not affect the digest.
+    """
+    payload = sorted((row["id"], row["topic"], row["fact"], row["created_at"])
+                     for row in records)
+    return hashlib.sha256(json.dumps(payload, ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def get_history(db_path="memorylab.db") -> list[dict]:
     with closing(connect(db_path)) as conn:
         return [dict(row) for row in conn.execute("SELECT * FROM memories ORDER BY id DESC")]
@@ -102,7 +120,7 @@ def save_baseline_memory(topic: str, fact: str, expected_ids: Iterable[int], *,
                          confirmed: bool = False, demo_mode: bool = False,
                          db_path="memorylab.db") -> int:
     """Research baseline: require confirmation of the exact active row set."""
-    topic, fact = _validated_memory(topic, fact)
+    topic, fact = validate_memory_input(topic, fact)
     expected = _validated_ids(expected_ids)
     with closing(connect(db_path)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -121,7 +139,7 @@ def save_baseline_memory(topic: str, fact: str, expected_ids: Iterable[int], *,
 def save_reviewed_memory(topic: str, fact: str, decisions: Mapping[int, str],
                          expected_ids: Iterable[int], db_path="memorylab.db") -> int:
     """Preserve non-superseded facts and reject reviews made on stale data."""
-    topic, fact = _validated_memory(topic, fact)
+    topic, fact = validate_memory_input(topic, fact)
     expected = _validated_ids(expected_ids)
     if (not isinstance(decisions, Mapping) or any(type(mid) is not int for mid in decisions)
             or set(decisions) != expected):

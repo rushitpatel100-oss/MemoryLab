@@ -8,6 +8,7 @@ from memory_ablation import run_memory_comparison
 from memory_review import baseline_review_key
 from memory_store import active_topic_memories, save_baseline_memory, search_memories
 from memory_text import normalize_topic
+from model_validation import MAX_TOPIC_CHARS, MAX_FACT_CHARS, MAX_QUESTION_CHARS
 from ui.shared import Workspace, demo_notice, empty_state, error_feedback, open_workspace, page_header, read_storage
 
 
@@ -24,12 +25,12 @@ def render_baseline(ctx: Workspace):
 
     topic = st.text_input(
         "Memory topic",
-        placeholder="Example: job"
+        placeholder="Example: job", max_chars=MAX_TOPIC_CHARS
     )
 
     fact = st.text_area(
         "Memory information",
-        placeholder="Example: I work as a mechanical engineer."
+        placeholder="Example: I work as a mechanical engineer.", max_chars=MAX_FACT_CHARS
     )
 
     # A strong UI confirmation protects against accidentally overwriting ALL
@@ -99,7 +100,7 @@ def render_impact(ctx: Workspace):
         pilot_question = st.text_input(
             "Question to compare",
             placeholder="What hobby do I enjoy?",
-            key="pilot_question",
+            key="pilot_question", max_chars=MAX_QUESTION_CHARS,
         )
 
         if st.button("Run with/without-memory experiment", type="primary"):

@@ -1,6 +1,11 @@
 """Validate untrusted local model responses and reject excessive text inputs."""
 
 
+MAX_TOPIC_CHARS = 512
+MAX_FACT_CHARS = 12000
+MAX_QUESTION_CHARS = 4000
+
+
 def chat_content(payload: object) -> str:
     """Return usable message text or a predictable error."""
     if not isinstance(payload, dict) or not isinstance(payload.get("message"), dict):

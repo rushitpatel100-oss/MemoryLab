@@ -15,13 +15,12 @@ calls no personal-memory database and makes no conflict policy decisions.
 import argparse
 import hashlib
 import json
-from pathlib import Path
 
 from answer_evidence import generate_extractive_answer
 from answer_generator import DEFAULT_CHAT_MODEL, NO_MEMORY_ANSWER
 from scripts.evaluate_downstream_memory import RAW_DIR, load_dataset
 from scripts.evaluate_semantic_outcomes import (
-    load_saved, run_all_semantic,
+    run_all_semantic,
 )
 from scripts.review_eval_cases import save_review
 

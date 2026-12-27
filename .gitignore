@@ -39,3 +39,8 @@ models/
 
 # Temporary research outputs (commit selected, sanitized summaries only)
 results/raw/
+
+# JavaScript Playwright walkthrough dependencies and temporary traces
+node_modules/
+test-results/
+playwright-report/

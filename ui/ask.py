@@ -6,60 +6,80 @@ import sqlite3
 import streamlit as st
 
 from answer_generator import NO_MEMORY_ANSWER, generate_answer
-from memory_store import search_memories
+from memory_store import active_memory_digest, search_memories
+from model_validation import MAX_QUESTION_CHARS, validate_text
 from ui.shared import (
     Workspace, demo_notice, empty_state, error_feedback, memory_record,
     open_workspace, page_header, read_storage, retrieval_summary,
 )
 
 
+def _request_key(ctx: Workspace, question: str, mode: str, *extra) -> tuple:
+    # Include configuration and DB identity so a setting change cannot reuse
+    # a previous query's result, even when the visible question is unchanged.
+    settings = ctx.config
+    return (question.strip(), mode, str(ctx.db_path), settings.retrieval.top_k,
+            settings.ollama.base_url, settings.ollama.embedding_model, *extra)
+
+
 def _search(ctx: Workspace, question: str, mode: str, minimum_score: float):
+    question = validate_text(question.strip(), "Question", MAX_QUESTION_CHARS)
     active = search_memories("", db_path=ctx.db_path)
-    if not active:
-        return None
-    return ctx.retrieval.search(question, active, mode=mode, minimum_score=minimum_score)
+    digest = active_memory_digest(active)
+    result = ctx.retrieval.search(question, active, mode=mode, minimum_score=minimum_score) if active else None
+    return result, digest
 
 
-def _snapshot_is_current(ctx: Workspace, result) -> bool:
-    current = {row["id"]: row for row in read_storage(search_memories, "", db_path=ctx.db_path)}
-    return all(current.get(item["memory"]["id"]) == item["memory"] for item in result.hits)
+def _snapshot_is_current(ctx: Workspace, digest: str) -> bool:
+    current = read_storage(search_memories, "", db_path=ctx.db_path)
+    return active_memory_digest(current) == digest
 
 
-def _results_state(key: str, request: tuple):
+def _results_state(ctx: Workspace, key: str, request: tuple,
+                   empty_title: str, empty_description: str, changed_message: str):
     previous = st.session_state.get(key)
-    if previous is not None and previous["request"] != request:
+    if previous is None:
+        empty_state(empty_title, empty_description)
+    elif previous.get("request") != request:
         empty_state("Inputs changed", "Run again to refresh the results for these settings.")
-        return None
-    return previous
+    elif "validation" in previous:
+        st.error(previous["validation"])
+    elif "error" in previous:
+        error_feedback(*previous["error"])
+    elif not _snapshot_is_current(ctx, previous["digest"]):
+        st.warning(changed_message)
+    else:
+        return previous
+    return None
 
 
 def render_search(ctx: Workspace, mode: str):
     st.subheader("Find related memories")
     st.caption("Search active memories without generating a model answer.")
-    question = st.text_area("Ask a question", placeholder="Where is the telescope?", key="search_question", height=100)
-    request = (question.strip(), mode)
+    question = st.text_area("Ask a question", placeholder="Where is the telescope?",
+                            key="search_question", height=100, max_chars=MAX_QUESTION_CHARS)
+    request = _request_key(ctx, question, mode)
     if st.button("Find related memories", type="primary"):
-        st.session_state.pop("search_result", None)
+        state = {"request": request}
         if not question.strip():
-            st.error("Enter a question before searching.")
+            state["validation"] = "Enter a question before searching."
         else:
             try:
                 with st.spinner("Searching active memories…", show_time=True):
-                    result = _search(ctx, question, mode, 0)
-                st.session_state["search_result"] = {"request": request, "result": result}
+                    result, digest = _search(ctx, question, mode, 0)
+                state.update(result=result, digest=digest)
             except (ValueError, OSError, sqlite3.Error) as exc:
-                error_feedback("Memory search failed.", exc, "Check Ollama and the embedding model, or choose keyword retrieval.")
-    previous = _results_state("search_result", request)
+                state["error"] = ("Memory search failed.", str(exc),
+                                  "Check the memory database and local models, or choose keyword retrieval.")
+        st.session_state["search_result"] = state
+    previous = _results_state(ctx, "search_result", request,
+                              "No search results yet", "Enter a question to find related active memories.",
+                              "Active memories changed. Search again for current evidence.")
     if previous is None:
-        if "search_result" not in st.session_state:
-            empty_state("No search results yet", "Enter a question to find related active memories.")
         return
     result = previous["result"]
     if result is None:
         empty_state("No active memories", "Add a fact in Memories → Add or update, then search again.")
-        return
-    if not _snapshot_is_current(ctx, result):
-        st.warning("The matching memories changed. Search again for current evidence.")
         return
     retrieval_summary(result)
     if not result.hits:
@@ -71,45 +91,41 @@ def render_search(ctx: Workspace, mode: str):
 def render_answer(ctx: Workspace, mode: str):
     st.subheader("Generate an evidence-grounded answer")
     st.caption("The configured local chat model uses retrieved facts. Inspect the evidence; generated claims may still be incorrect.")
-    question = st.text_area("Question for the AI", placeholder="What does my stored information say?", key="answer_question", height=100)
+    question = st.text_area("Question for the AI", placeholder="What does my stored information say?",
+                            key="answer_question", height=100, max_chars=MAX_QUESTION_CHARS)
     threshold = st.slider(
         "Minimum ranking score", min_value=0.0, max_value=1.0,
         value=ctx.config.retrieval.minimum_score, step=0.05,
         help="A ranking threshold, not a calibrated confidence probability.",
     )
-    request = (question.strip(), mode, threshold)
+    request = _request_key(ctx, question, mode, threshold, ctx.config.ollama.chat_model)
     if st.button("Generate answer from memory", type="primary"):
-        st.session_state.pop("answer_result", None)
+        state = {"request": request}
         if not question.strip():
-            st.error("Enter a question before generating an answer.")
+            state["validation"] = "Enter a question before generating an answer."
         else:
             try:
                 with st.spinner("Finding relevant memories…", show_time=True):
-                    result = _search(ctx, question, mode, threshold)
+                    result, digest = _search(ctx, question, mode, threshold)
                 answer = None
-                if result is not None and result.hits:
-                    if not _snapshot_is_current(ctx, result):
-                        st.warning("The selected memories changed. Try again before generating an answer.")
-                        return
+                if result is not None and result.hits and _snapshot_is_current(ctx, digest):
                     with st.spinner("Generating the answer using local Ollama…", show_time=True):
                         answer = generate_answer(
                             question, [item["memory"] for item in result.hits],
                             model=ctx.config.ollama.chat_model, client=ctx.client)
-                st.session_state["answer_result"] = {"request": request, "result": result, "answer": answer}
+                state.update(result=result, digest=digest, answer=answer)
             except (OSError, ValueError, sqlite3.Error, TypeError, KeyError) as exc:
-                error_feedback("Answer generation failed.", exc,
-                               f"Start Ollama and verify the installed {ctx.config.ollama.chat_model} and embedding models.")
-    previous = _results_state("answer_result", request)
+                state["error"] = ("Answer generation failed.", str(exc),
+                                  f"Start Ollama and verify the installed {ctx.config.ollama.chat_model} and embedding models.")
+        st.session_state["answer_result"] = state
+    previous = _results_state(ctx, "answer_result", request,
+                              "No answer yet", "Ask a question to retrieve evidence and generate a local answer.",
+                              "Active memories changed. Generate a new answer using current evidence.")
     if previous is None:
-        if "answer_result" not in st.session_state:
-            empty_state("No answer yet", "Ask a question to retrieve evidence and generate a local answer.")
         return
     result = previous["result"]
     if result is None:
         empty_state("No active memories", "Save a relevant fact in Memories before asking a question.")
-        return
-    if not _snapshot_is_current(ctx, result):
-        st.warning("The selected evidence changed. Generate a new answer using current memories.")
         return
     retrieval_summary(result)
     if not result.hits:
@@ -117,12 +133,15 @@ def render_answer(ctx: Workspace, mode: str):
         return
     answer = previous["answer"]
     if answer is None:
+        st.warning("Active memories changed during retrieval. Generate again using current evidence.")
         return
     with st.container(border=True):
         st.markdown("**Answer**")
         st.text(answer)
-        cited_ids = {int(i) for i in re.findall(r"\[M(\d+)\]", answer, re.I)}
-        evidence_ids = {item["memory"]["id"] for item in result.hits}
+        # String comparison avoids integer-conversion errors on malformed or
+        # unreasonably long model-supplied IDs.
+        cited_ids = {i.lstrip("0") or "0" for i in re.findall(r"\[M([0-9]+)\]", answer, re.I)}
+        evidence_ids = {str(item["memory"]["id"]) for item in result.hits}
         if answer.strip().casefold() == NO_MEMORY_ANSWER.casefold():
             st.info("The model abstained. Inspect the evidence or add a relevant fact.")
         elif not cited_ids or not cited_ids.issubset(evidence_ids):

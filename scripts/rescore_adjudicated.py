@@ -6,7 +6,6 @@ Run from the MemoryLab repository root after the adjudication export:
   python -m scripts.rescore_adjudicated
 """
 import json
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
