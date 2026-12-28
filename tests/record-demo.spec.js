@@ -21,6 +21,7 @@ async function idle(page) {
   // The pinned runtime exposes this script state on the real app element.
   await expect(page.getByTestId("stApp")).toHaveAttribute("data-test-script-state", "notRunning");
   await expect(page.getByTestId("stException")).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Page not found" })).toHaveCount(0);
 }
 
 async function rerun(page, action) {
@@ -151,7 +152,12 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
   const prep = await browser.newContext({ viewport: SIZE, colorScheme: "light" });
   try {
     const page = await prep.newPage();
-    await page.goto(baseURL + "/memories");
+    // Start at Home on a fresh server; Streamlit initializes its page registry
+    // during the first script run. Then use the same navigation as a visitor.
+    await page.goto(baseURL);
+    await expect(page.getByRole("heading", { name: "Remember what matters", exact: true })).toBeVisible();
+    await idle(page);
+    await navigate(page, "Memories", "/memories");
     await expect(page.getByText(/ISOLATED DEMO MODE/)).toBeVisible();
     await expect(page.getByText("No active memories yet", { exact: true })).toBeVisible();
     await review(page, SOURCE);
