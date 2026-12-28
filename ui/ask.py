@@ -55,8 +55,8 @@ def _results_state(ctx: Workspace, key: str, request: tuple,
 
 def render_search(ctx: Workspace, mode: str):
     st.subheader("Find related memories")
-    st.caption("Search active memories without generating a model answer.")
-    question = st.text_area("Ask a question", placeholder="Where is the telescope?",
+    st.caption("Ask about something you saved. We show the matching details directly, without making up an answer.")
+    question = st.text_area("Ask a question", placeholder="Where are my house keys?",
                             key="search_question", height=100, max_chars=MAX_QUESTION_CHARS)
     request = _request_key(ctx, question, mode)
     if st.button("Find related memories", type="primary"):
@@ -89,15 +89,16 @@ def render_search(ctx: Workspace, mode: str):
 
 
 def render_answer(ctx: Workspace, mode: str):
-    st.subheader("Generate an evidence-grounded answer")
-    st.caption("The configured local chat model uses retrieved facts. Inspect the evidence; generated claims may still be incorrect.")
+    st.subheader("Ask the local AI")
+    st.caption("Requires a running local Ollama model. Check the saved facts alongside the written answer; AI can make mistakes.")
     question = st.text_area("Question for the AI", placeholder="What does my stored information say?",
                             key="answer_question", height=100, max_chars=MAX_QUESTION_CHARS)
-    threshold = st.slider(
-        "Minimum ranking score", min_value=0.0, max_value=1.0,
-        value=ctx.config.retrieval.minimum_score, step=0.05,
-        help="A ranking threshold, not a calibrated confidence probability.",
-    )
+    with st.expander("Advanced answer settings"):
+        threshold = st.slider(
+            "Minimum ranking score", min_value=0.0, max_value=1.0,
+            value=ctx.config.retrieval.minimum_score, step=0.05,
+            help="A ranking threshold, not a calibrated confidence probability.",
+        )
     request = _request_key(ctx, question, mode, threshold, ctx.config.ollama.chat_model)
     if st.button("Generate answer from memory", type="primary"):
         state = {"request": request}
@@ -154,14 +155,15 @@ def render_answer(ctx: Workspace, mode: str):
 
 
 def render_ask():
-    page_header("Ask", "Retrieve evidence and generate answers using active local memories.")
+    page_header("Ask", "Find the latest details you have saved, or ask your local AI to write an answer.")
     ctx = open_workspace()
     demo_notice(ctx.config)
     modes = ("hybrid", "semantic", "keyword")
-    mode = st.selectbox("Retrieval method", modes, index=modes.index(ctx.config.retrieval.mode),
-                        format_func=str.title, key="retrieval_mode")
-    st.caption("Hybrid combines semantic and keyword ranking. Keyword search works without Ollama.")
-    evidence, answer = st.tabs(["Find evidence", "Generate answer"], key="ask_tab", on_change="rerun")
+    with st.expander("Advanced search settings"):
+        mode = st.selectbox("Retrieval method", modes, index=modes.index(ctx.config.retrieval.mode),
+                            format_func=str.title, key="retrieval_mode")
+        st.caption("Hybrid combines semantic and keyword ranking. Keyword search works without Ollama.")
+    evidence, answer = st.tabs(["Find memories", "Ask AI"], key="ask_tab", on_change="rerun")
     with evidence:
         render_search(ctx, mode)
     with answer:

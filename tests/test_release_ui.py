@@ -31,7 +31,7 @@ class ResearchBaselineUIReleaseTests(unittest.TestCase):
                             baseline_review_key("topic", "old", [1, 2]))
 
     def test_smart_review_still_defaults_to_keep_both(self):
-        self.assertIn('("Keep both", "Supersede old memory")', self.source)
+        self.assertIn('("Keep both", "Replace old memory")', self.source)
         self.assertIn('new_id = save_reviewed_memory(', self.source)
 
 

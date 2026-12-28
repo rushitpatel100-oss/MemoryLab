@@ -16,27 +16,28 @@ from ui.shared import Workspace, empty_state, error_feedback, read_storage
 
 
 def render_review(ctx: Workspace):
-    st.subheader("Smart Memory Review")
-    st.caption("Review a new fact before saving. You decide which active memories to keep or supersede.")
-    smart_classifier = st.radio(
-        "Classification method",
-        ("Single-pass baseline", "Safety-gated experimental",
-         "Two-stage experimental", "Manual review (no model)"),
-        index=3,
-        key="smart_classifier",
-    )
-    st.caption("Manual review works offline. AI-classified suggestions are not truth checks; every supersession requires your confirmation.")
+    st.subheader("Save something to remember")
+    st.caption("Give your memory a topic and a detail. If something changed, you choose what to keep or replace.")
+    with st.expander("Advanced: AI comparison settings"):
+        smart_classifier = st.radio(
+            "Classification method",
+            ("Single-pass baseline", "Safety-gated experimental",
+             "Two-stage experimental", "Manual review (no model)"),
+            index=3,
+            key="smart_classifier",
+        )
+        st.caption("Manual review works offline. AI-classified suggestions are not truth checks; every supersession requires your confirmation.")
 
     smart_topic = st.text_input(
-        "New memory topic", placeholder="location", key="smart_topic", max_chars=MAX_TOPIC_CHARS
+        "New memory topic", placeholder="House keys", key="smart_topic", max_chars=MAX_TOPIC_CHARS
     )
     smart_fact = st.text_area(
         "New memory fact",
-        placeholder="I have moved from Bristol to York.",
+        placeholder="My house keys are in the hallway drawer.",
         key="smart_fact", max_chars=MAX_FACT_CHARS,
     )
 
-    if st.button("Review possible conflicts", type="primary"):
+    if st.button("Review before saving", type="primary"):
         # New ID ensures prior review acknowledgements cannot carry forward.
         st.session_state["smart_review_count"] = (
             st.session_state.get("smart_review_count", 0) + 1
@@ -105,7 +106,7 @@ def render_review(ctx: Workspace):
                 st.info("No active memories have this topic. Save as a new fact.")
             else:
                 st.caption(
-                    "The safe default is Keep both. Choose Supersede "
+                    "The safe default is Keep both. Choose Replace "
                     "only when the old fact truly needs updating."
                 )
             duplicate_matches = [
@@ -192,15 +193,15 @@ def render_review(ctx: Workspace):
                             st.write(step)
                 choice = st.radio(
                     f"What should happen to M{old['id']}?",
-                    ("Keep both", "Supersede old memory"),
+                    ("Keep both", "Replace old memory"),
                     key=f"smart_action_{old['id']}_{review.get('review_count', 0)}",
                 )
                 actions[old["id"]] = (
                     "keep" if choice == "Keep both" else "supersede"
                 )
-                if choice == "Supersede old memory":
+                if choice == "Replace old memory":
                     st.warning(
-                        "Superseding deactivates this old fact. Qwen and the "
+                        "Replacing moves the old fact into history. Qwen and the "
                         "text rule cannot verify that it is outdated. "
                         "Confirm each condition from the actual facts."
                     )
@@ -223,7 +224,7 @@ def render_review(ctx: Workspace):
                     confirmations[old["id"]] = True
 
             if st.button(
-                "Save reviewed memory",
+                "Save memory",
                 type="primary",
                 disabled=(
                     bool(duplicate_matches)

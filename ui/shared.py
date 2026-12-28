@@ -93,17 +93,20 @@ def memory_record(memory: dict, *, score: float | None = None):
         st.text(fact)
         details = [status]
         if score is not None:
-            details.append(f"Ranking score {score:.3f}")
+            details.append(f"Match score {score:.3f}")
         if memory.get("created_at"):
             details.append(str(memory["created_at"])[:10])
         st.caption(" · ".join(details))
 
 
 def retrieval_summary(result):
-    st.caption(f"{result.mode.title()} · {result.candidates} candidates · "
-               f"{result.cache_hits} cached · {result.embedded_memories} embedded · "
-               f"{result.elapsed_ms:.0f} ms")
+    count = len(result.hits)
+    st.caption(f"Found {count} matching memor" + ("y" if count == 1 else "ies"))
+    with st.expander("Search details"):
+        st.caption(f"{result.mode.title()} · {result.candidates} candidates · "
+                   f"{result.cache_hits} cached · {result.embedded_memories} embedded · "
+                   f"{result.elapsed_ms:.0f} ms")
     if result.fallback_reason:
-        st.warning("Semantic retrieval is unavailable. Showing keyword results instead.")
+        st.warning("AI-assisted search is unavailable. Showing keyword matches instead.")
         with st.expander("Fallback details"):
             st.text(result.fallback_reason)
