@@ -94,7 +94,7 @@ async function caption(page, text) {
     Object.assign(node.style, {
       position: "fixed", left: "16px", bottom: "18px", width: "250px",
       padding: "12px 14px", borderRadius: "8px", zIndex: "9999",
-      background: "#133A39", color: "#FFFFFF",
+      background: "#302449", color: "#FFFFFF",
       font: "600 16px/1.45 system-ui, sans-serif", pointerEvents: "none",
       boxShadow: "0 3px 12px #0002", boxSizing: "border-box",
     });
@@ -109,18 +109,18 @@ async function review(page, fact) {
   const input = page.getByRole("textbox", { name: "New memory fact", exact: true });
   await setInput(page, topic, TOPIC);
   await setInput(page, input, fact);
-  await rerun(page, () => page.getByRole("button", { name: "Review possible conflicts", exact: true }).click());
+  await rerun(page, () => page.getByRole("button", { name: "Review before saving", exact: true }).click());
   await expect(visibleText(page, fact)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save memory", exact: true })).toBeVisible();
   await idle(page);
 }
 
 async function save(page, id, fact) {
-  await rerun(page, () => page.getByRole("button", { name: "Save reviewed memory", exact: true }).click());
+  await rerun(page, () => page.getByRole("button", { name: "Save memory", exact: true }).click());
   await expect(page.getByText(new RegExp("Memory M" + id + " saved\\."))).toBeVisible();
   // The explicit rerun after a save removes the old review widgets. Wait for
   // them to disappear (even if hidden in another tab) and the new library.
-  await expect(page.getByTestId("stButton").filter({ hasText: "Save reviewed memory" })).toHaveCount(0);
+  await expect(page.getByTestId("stButton").filter({ hasText: "Save memory" })).toHaveCount(0);
   await idle(page);
   await openTab(page, "Library");
   await expect(visibleText(page, fact)).toBeVisible();
@@ -151,7 +151,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
   const prep = await browser.newContext({ viewport: SIZE, colorScheme: "light" });
   try {
     const page = await prep.newPage();
-    await page.goto(baseURL);
+    await page.goto(baseURL + "/memories");
     await expect(page.getByText(/ISOLATED DEMO MODE/)).toBeVisible();
     await expect(page.getByText("No active memories yet", { exact: true })).toBeVisible();
     await review(page, SOURCE);
@@ -180,17 +180,21 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
   }
   try {
     await page.goto(baseURL);
+    await expect(page.getByRole("heading", { name: "Remember what matters", exact: true })).toBeVisible();
+    await idle(page);
+    await holdUntil(3000, 1600);
+    await navigate(page, "Memories", "/memories");
     await expect(page.getByText(/ISOLATED DEMO MODE/)).toBeVisible();
     await expect(visibleText(page, SOURCE)).toBeVisible();
     await expect(visibleText(page, COMPATIBLE)).toBeVisible();
     await caption(page, "Walkthrough · Two active facts under one topic");
-    await holdUntil(4000);
+    await holdUntil(5500);
 
     await caption(page, "Review an update without deleting unrelated facts");
     await review(page, UPDATE);
     const oldReview = page.getByTestId("stRadio").filter({ hasText: "What should happen to M1?" });
-    await rerun(page, () => oldReview.getByText("Supersede old memory", { exact: true }).click());
-    await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeDisabled();
+    await rerun(page, () => oldReview.getByText("Replace old memory", { exact: true }).click());
+    await expect(page.getByRole("button", { name: "Save memory", exact: true })).toBeDisabled();
     await idle(page);
     for (const label of [
       "Both statements refer to the same person or object.",
@@ -201,8 +205,8 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
       await expect(page.getByRole("checkbox", { name: label, exact: true })).toBeChecked();
       await idle(page);
     }
-    await expect(page.getByRole("button", { name: "Save reviewed memory", exact: true })).toBeEnabled();
-    await holdUntil(13500, 1400);
+    await expect(page.getByRole("button", { name: "Save memory", exact: true })).toBeEnabled();
+    await holdUntil(15000, 1000);
     await save(page, 3, UPDATE);
     await openTab(page, "History");
     await expect(visibleText(page, UPDATE)).toBeVisible();
@@ -211,7 +215,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     await expect(page.getByText(/^Superseded ·/).filter({ visible: true })).toBeVisible();
     await top(page);
     await caption(page, "History · 2 active, 1 superseded; original fact retained");
-    await holdUntil(20500, 3000);
+    await holdUntil(22000, 2200);
 
     await navigate(page, "Ask", "/ask");
     await caption(page, "Keyword retrieval · current evidence, no model required");
@@ -221,7 +225,7 @@ test("record the MemoryLab portfolio walkthrough", async ({ browser, baseURL }, 
     await expect(visibleText(page, UPDATE)).toBeVisible();
     await expect(visibleText(page, SOURCE)).toHaveCount(0);
     await top(page);
-    await holdUntil(28500, 3000);
+    await holdUntil(29500, 2200);
 
     await navigate(page, "Evaluation Studio", "/Evaluation_Studio");
     await caption(page, "Evaluation Studio · run labelled regression cases");

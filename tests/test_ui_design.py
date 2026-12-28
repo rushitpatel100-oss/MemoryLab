@@ -30,13 +30,18 @@ class UIDesignTests(unittest.TestCase):
                 self.assertGreaterEqual(contrast(palette["linkColor"], palette["backgroundColor"]), 4.5)
                 self.assertGreaterEqual(contrast(palette["borderColor"], palette["backgroundColor"]), 3.0)
 
+    def test_home_palette_contrast(self):
+        for foreground, background in (("#FFF9EE", "#302449"), ("#2A203F", "#F3CD90"),
+                                       ("#E6D7F4", "#44335E"), ("#F1E9F9", "#554666")):
+            self.assertGreaterEqual(contrast(foreground, background), 4.5)
+
     def test_local_styles_and_navigation(self):
         styles = (ROOT / "ui/styles.css").read_text()
         self.assertNotIn("https://", styles)
         self.assertIn("@media (max-width: 640px)", styles)
         self.assertNotIn("outline: none", styles)
         source = (ROOT / "app.py").read_text()
-        for title in ("Memories", "Ask", "Evaluation Studio", "Experiments"):
+        for title in ("Home", "Memories", "Ask", "Evaluation Studio", "Experiments"):
             self.assertIn(f'title="{title}"', source)
 
 

@@ -27,7 +27,7 @@ def render_records(records, group, empty_title, empty_description):
 
 
 def render_memories():
-    page_header("Memories", "Manage active facts, safely update information, and inspect the full change history.")
+    page_header("Memories", "Save things you want to remember, change details when life changes, and revisit earlier versions.")
     ctx = open_workspace()
     demo_notice(ctx.config)
     flash = st.session_state.pop("memory_saved", None)
@@ -37,10 +37,13 @@ def render_memories():
     active = [memory for memory in history if memory["active"]]
     topics = {normalize_topic(memory["topic"]) for memory in active}
     a, b, c = st.columns(3)
-    a.metric("Active memories", len(active), border=True)
+    a.metric("Current memories", len(active), border=True)
     b.metric("Topics", len(topics), border=True)
-    c.metric("Superseded", len(history) - len(active), border=True)
+    c.metric("Previous versions", len(history) - len(active), border=True)
 
+    intent = st.session_state.pop("memory_entry_intent", None)
+    if intent is not None:
+        st.session_state["memories_tab"] = intent
     library, review, timeline = st.tabs(["Library", "Add or update", "History"], key="memories_tab", on_change="rerun")
     with library:
         st.subheader("Memory library")
@@ -53,7 +56,7 @@ def render_memories():
         render_review(ctx)
     with timeline:
         st.subheader("Change history")
-        st.caption("Superseded records remain visible for auditing and are excluded from active retrieval.")
+        st.caption("Replaced memories stay here for reference, but searches only use current memories.")
         filter_by = st.selectbox("Filter history", ["All records", "Active", "Superseded"])
         filtered = history if filter_by == "All records" else [
             row for row in history if bool(row["active"]) == (filter_by == "Active")]

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCREENSHOTS = ROOT / "results" / "raw" / "ui_screenshots"
 
 
-def assert_page_layout(test, page, heading, *, background):
+def assert_page_layout(test, page, heading, *, background, has_tabs=True):
     title = page.get_by_role("heading", name=heading, exact=True)
     expect(title).to_be_visible(timeout=15000)
     expect(page.locator('[data-testid="stException"]')).to_have_count(0)
@@ -26,6 +26,8 @@ def assert_page_layout(test, page, heading, *, background):
         const header = document.querySelector('[data-testid="stHeader"]');
         return !header || el.getBoundingClientRect().top >= header.getBoundingClientRect().bottom - 1;
     }"""), f"{heading} overlaps the fixed toolbar")
+    if not has_tabs:
+        return
     test.assertTrue(page.evaluate(r"""background => {
         function lum(rgb) {
             const v = rgb.match(/[\d.]+/g).slice(0,3).map(n => {
@@ -73,20 +75,41 @@ class BrowserSmoke(unittest.TestCase):
                         page = browser.new_page(viewport={"width": 1280, "height": 900}, color_scheme="light")
                         page.on("pageerror", lambda exc: errors.append(str(exc)))
                         page.goto(url)
+                        assert_page_layout(self, page, "Remember what matters", background="rgb(251,248,242)", has_tabs=False)
+                        expect(page.get_by_role("button", name="Remember something")).to_be_visible()
+                        page.screenshot(path=str(SCREENSHOTS / "desktop-home.png"))
+                        page.get_by_role("button", name="Save two example memories").click()
+                        expect(page.get_by_text("My house keys are on the kitchen counter.", exact=True)).to_be_visible()
+                        page.get_by_role("button", name="Move the keys to the drawer").click()
+                        expect(page.get_by_text("Previous version", exact=True)).to_be_visible()
+                        page.get_by_role("button", name="Ask where my keys are").click()
+                        expect(page.get_by_text("My house keys are in the hallway drawer.", exact=True)).to_be_visible()
+                        expect(page.get_by_text("My house keys are on the kitchen counter.", exact=True)).to_have_count(0)
+                        page.screenshot(path=str(SCREENSHOTS / "desktop-guided-demo.png"))
+                        page.get_by_role("button", name="Start again").click()
+                        expect(page.get_by_role("button", name="Save two example memories")).to_be_visible()
+                        self.assertFalse((Path(folder) / "smoke.db").exists(), "Guided demo wrote into the workspace")
+                        page.get_by_role("button", name="Ask MemoryLab").click()
+                        expect(page.get_by_role("heading", name="Ask", exact=True)).to_be_visible(timeout=15000)
+                        page.get_by_role("link", name=re.compile(r"\bHome\b")).click()
+                        expect(page.get_by_role("button", name="Remember something")).to_be_visible(timeout=15000)
+                        page.get_by_role("button", name="Remember something").click()
                         expect(page.get_by_role("heading", name="Memories", exact=True)).to_be_visible(timeout=15000)
+                        expect(page.get_by_role("tab", name="Add or update", exact=True)).to_have_attribute("aria-selected", "true")
+                        page.get_by_role("tab", name="Library", exact=True).click()
                         expect(page.get_by_text("No active memories yet", exact=True)).to_be_visible()
                         page.get_by_role("tab", name="Add or update", exact=True).click()
                         page.get_by_role("textbox", name="New memory topic", exact=True).fill("Observatory")
                         page.get_by_role("textbox", name="New memory fact", exact=True).fill("Telescope is on the roof.")
-                        page.get_by_role("button", name="Review possible conflicts").click()
-                        expect(page.get_by_role("button", name="Save reviewed memory")).to_be_enabled()
+                        page.get_by_role("button", name="Review before saving").click()
+                        expect(page.get_by_role("button", name="Save memory")).to_be_enabled()
                         expect(page.get_by_role("tab", name="Add or update", exact=True)).to_have_attribute("aria-selected", "true")
-                        page.get_by_role("button", name="Save reviewed memory").click()
+                        page.get_by_role("button", name="Save memory").click()
                         expect(page.get_by_text("Memory M1 saved.", exact=False)).to_be_visible(timeout=15000)
                         expect(page.get_by_role("tab", name="Add or update", exact=True)).to_have_attribute("aria-selected", "true")
                         page.get_by_role("tab", name="Library", exact=True).click()
                         expect(page.get_by_text("Telescope is on the roof.", exact=True).filter(visible=True)).to_be_visible(timeout=15000)
-                        assert_page_layout(self, page, "Memories", background="rgb(255,255,255)")
+                        assert_page_layout(self, page, "Memories", background="rgb(251,248,242)")
                         page.screenshot(path=str(SCREENSHOTS / "desktop-memories.png"))
                         page.get_by_role("link", name=re.compile(r"\bAsk\b")).click()
                         expect(page.get_by_role("heading", name="Ask", exact=True)).to_be_visible(timeout=15000)
@@ -110,7 +133,8 @@ class BrowserSmoke(unittest.TestCase):
                                                   is_mobile=True, has_touch=True, color_scheme="dark")
                         mobile.on("pageerror", lambda exc: errors.append(str(exc)))
                         for path, heading, control, screenshot in (
-                            ("/", "Memories", "Search by topic", "mobile-memories.png"),
+                            ("/", "Remember what matters", "Remember something", "mobile-home.png"),
+                            ("/memories", "Memories", "Search by topic", "mobile-memories.png"),
                             ("/ask", "Ask", "Ask a question", "mobile-ask.png"),
                             ("/Evaluation_Studio", "Evaluation Studio", "Run evaluation", "mobile-evaluation.png"),
                             ("/experiments", "Experiments", "Run with/without-memory experiment", "mobile-experiments.png"),
@@ -121,7 +145,7 @@ class BrowserSmoke(unittest.TestCase):
                             role = "textbox" if heading in ("Memories", "Ask") else "button"
                             expect(mobile.get_by_role(role, name=control, exact=True)).to_be_visible(timeout=15000)
                             expect(mobile.locator('[data-testid="stSkeleton"]')).to_have_count(0)
-                            assert_page_layout(self, mobile, heading, background="rgb(16,27,36)")
+                            assert_page_layout(self, mobile, heading, background="rgb(25,23,36)", has_tabs=path != "/")
                             self.assertTrue(mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 2"),
                                             f"Document overflows at {path}")
                             self.assertTrue(mobile.evaluate("""() => {

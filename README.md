@@ -22,9 +22,9 @@ The original public [V1.0 release](https://github.com/rushitpatel100-oss/MemoryL
 - **Evaluation Studio:** compare retrieval methods and up to two answer-model tags, inspect case-level errors and evidence, record human judgments, compare earlier runs, and export JSON, CSV or HTML.
 - **Repeatable QA:** isolated fictional demos, offline regression tests, Streamlit AppTest and Chromium browser checks, database migration tests, and a synthetic scaling benchmark.
 
-Use **Memories → Add or update (Smart Memory Review)** for selective changes. Manual review is the safe offline default; all three original AI-assisted classification methods remain available. **Experiments → Research baseline** is the deliberately destructive baseline with confirmation safeguards; in an isolated demo it cannot overwrite existing topics.
+Use **Memories → Add or update** for selective changes. Manual review is the safe offline default; all three original AI-assisted classification methods remain available. **Experiments → Research baseline** is the deliberately destructive baseline with confirmation safeguards; in an isolated demo it cannot overwrite existing topics.
 
-The sidebar separates **Memories**, **Ask**, **Evaluation Studio**, and **Experiments**. The interface supports native light and dark themes, responsive cards, persistent search results, actionable error and empty states, and browser-tested navigation.
+Start on **Home**: try the free, fictional house-keys example, choose **Remember something** to save a detail, or **Ask MemoryLab** to find it later. The guided example runs through real storage and keyword search in a disposable database; it never changes your workspace. **Memories** and **Ask** are everyday tools; **Evaluation Studio** and **Experiments** are under Advanced. The interface supports native light and dark themes, responsive cards, persistent search results, actionable error and empty states, and browser-tested navigation.
 
 ## Tech stack and architecture
 
@@ -73,7 +73,7 @@ python -m pip install -r requirements.txt
 python -m scripts.launch_v1_demo
 ~~~
 
-Verify the **ISOLATED DEMO MODE** banner. The launcher creates a disposable SQLite database and cleans it up when the app closes. If port 8501 is occupied, specify an available port with `--port 8505`. Use fictional test data. Use the sidebar to navigate between workspaces. On mobile, open the sidebar using the menu control.
+Open **Memories** and verify the **ISOLATED DEMO MODE** banner. The launcher creates a disposable SQLite database and cleans it up when the app closes. If port 8501 is occupied, specify an available port with `--port 8505`. Use fictional test data. Use the sidebar to navigate between workspaces. On mobile, open the sidebar using the menu control.
 
 ### Enable local AI
 
@@ -128,7 +128,7 @@ npx playwright install chromium
 npm run record-demo
 ~~~
 
-The Playwright configuration starts `python -m scripts.launch_v1_demo --port 8501`, waits for the health endpoint, and forces keyword retrieval. It seeds two fictional facts through the real UI, records a selective update, searches active evidence and runs Evaluation Studio. It validates codec, dimensions, duration (30–45 seconds) and output size before replacing `assets/demo.webm`.
+The Playwright configuration starts `python -m scripts.launch_v1_demo --port 8501`, waits for the health endpoint, and forces keyword retrieval. It seeds two fictional facts through the real UI, records the Home screen, a selective update, current-memory search and Evaluation Studio. It validates codec, dimensions, duration (30–45 seconds) and output size before replacing `assets/demo.webm`.
 
 The [auto-demo workflow](.github/workflows/auto-demo.yml) records on pull requests for review and automatically commits only the verified video on main pushes. No access token or API key needs to be configured; the publish job uses GitHub's workflow token and requires permission to push to main. No personal database is accessed. If publication is blocked by branch rules, the successful recording is still available in the workflow's `memorylab-demo` artifact.
 

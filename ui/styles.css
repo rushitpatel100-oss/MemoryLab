@@ -91,3 +91,82 @@
     font-size: 1.65rem;
   }
 }
+
+/* A welcoming, editorial home. Keep accents scoped to the hero so the
+   underlying workspace continues to use the accessible native theme. */
+.st-key-home_hero {
+  background: #302449;
+  color: #FFF9EE;
+  border-radius: 1.45rem;
+  padding: clamp(1.1rem, 3vw, 2.6rem);
+}
+[data-testid="stMainBlockContainer"] .st-key-home_hero h1 {
+  color: #FFF9EE;
+  font-size: clamp(2.1rem, 4.7vw, 4rem);
+  line-height: 1.03;
+  letter-spacing: -0.055em;
+  max-width: 11ch;
+}
+.st-key-home_hero [data-testid="stMarkdownContainer"] p,
+.st-key-home_hero [data-testid="stCaptionContainer"] p {
+  color: #FFF9EE;
+}
+.st-key-home_hero [data-testid="stButton"] button[kind="primary"] {
+  background: #F3CD90;
+  color: #2A203F;
+  border: 1px solid #F3CD90;
+}
+.st-key-home_hero [data-testid="stButton"] button[kind="primary"] p {
+  color: #2A203F;
+}
+.st-key-home_hero [data-testid="stButton"] button[kind="secondary"] {
+  background: transparent;
+  color: #FFF9EE;
+  border: 1px solid #DCCFEA;
+}
+.st-key-home_hero [data-testid="stButton"] button:focus-visible {
+  outline: 3px solid #FFF9EE;
+  outline-offset: 3px;
+}
+.st-key-home_hero [data-testid="stButton"] button:hover {
+  box-shadow: 0 0 0 2px #FFF9EE;
+}
+.memorylab-example {
+  background: #44335E;
+  border: 1px solid #756488;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-radius: 1.05rem;
+  display: grid;
+  gap: .7rem;
+  color: #FFF9EE;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.example-label { color: #E6D7F4; font-size: .82rem; }
+.example-subject { font-size: 1.4rem; font-weight: 700; letter-spacing: -.025em; }
+.example-old, .example-current {
+  display: grid;
+  gap: .2rem;
+  border-radius: .7rem;
+  padding: .85rem 1rem;
+}
+.example-old { background: #554666; color: #F1E9F9; }
+.example-old span, .example-current span { font-size: .8rem; }
+.example-arrow { text-align: center; color: #F3CD90; font-weight: 700; }
+.example-current { background: #F3CD90; color: #2A203F; }
+.example-current strong { font-size: 1.1rem; }
+.example-detail { color: #FFF9EE; font-size: .85rem; }
+.st-key-guided_demo [data-testid="stHorizontalBlock"] {
+  gap: 1.5rem;
+}
+.st-key-guided_demo [data-testid="stProgress"] {
+  margin-bottom: .35rem;
+}
+@media (max-width: 640px) {
+  .st-key-home_hero { padding: 1.2rem; }
+  [data-testid="stMainBlockContainer"] .st-key-home_hero h1 {
+    max-width: none;
+    font-size: 2.2rem;
+  }
+  .st-key-guided_demo [data-testid="stHorizontalBlock"] { gap: 1rem; }
+}
