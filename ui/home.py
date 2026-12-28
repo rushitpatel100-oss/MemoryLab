@@ -49,7 +49,6 @@ def render_home():
     if st.button("Browse saved memories", icon=":material/folder_open:"):
         _open_memories("Library")
 
-    st.divider()
     st.header("Try it yourself")
     st.markdown("Imagine you misplaced your house keys. See how MemoryLab remembers a detail, updates it, and finds the latest information.")
     with st.container(key="guided_demo", border=True):

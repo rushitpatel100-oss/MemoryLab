@@ -44,6 +44,54 @@ def assert_page_layout(test, page, heading, *, background, has_tabs=True):
     }""", background), f"{heading} selected tab contrast is below 4.5:1")
 
 
+def idle(page):
+    expect(page.get_by_test_id("stApp")).to_have_attribute("data-test-script-state", "notRunning")
+    expect(page.get_by_test_id("stException")).to_have_count(0)
+
+
+def rerun(page, action):
+    """Wait for the actual Streamlit rerun, not just an optimistic DOM update."""
+    idle(page)
+    page.evaluate("""() => {
+        window.__smokeObserver?.disconnect();
+        window.__smokeRerun = false;
+        window.__smokeObserver = new MutationObserver(records => {
+            if (records.some(r => r.oldValue === "running"
+                && r.target.getAttribute("data-test-script-state") === "notRunning")) {
+                window.__smokeRerun = true;
+            }
+        });
+        window.__smokeObserver.observe(document.body, {
+            subtree: true, attributes: true, attributeOldValue: true,
+            attributeFilter: ["data-test-script-state"]
+        });
+    }""")
+    try:
+        action()
+        page.wait_for_function("() => window.__smokeRerun", timeout=15000)
+        idle(page)
+    finally:
+        page.evaluate("() => window.__smokeObserver?.disconnect()")
+
+
+def open_tab(page, name):
+    idle(page)
+    tab = page.get_by_role("tab", name=name, exact=True)
+    if tab.get_attribute("aria-selected") != "true":
+        rerun(page, tab.click)
+    expect(tab).to_have_attribute("aria-selected", "true")
+
+
+def fill_input(page, name, value):
+    field = page.get_by_role("textbox", name=name, exact=True)
+    if field.input_value() != value:
+        def fill():
+            field.fill(value)
+            field.blur()
+        rerun(page, fill)
+    expect(field).to_have_value(value)
+
+
 
 class BrowserSmoke(unittest.TestCase):
     def test_memory_ask_studio_and_responsive_layout(self):
@@ -78,15 +126,15 @@ class BrowserSmoke(unittest.TestCase):
                         assert_page_layout(self, page, "Remember what matters", background="rgb(251,248,242)", has_tabs=False)
                         expect(page.get_by_role("button", name="Remember something")).to_be_visible()
                         page.screenshot(path=str(SCREENSHOTS / "desktop-home.png"))
-                        page.get_by_role("button", name="Save two example memories").click()
+                        rerun(page, page.get_by_role("button", name="Save two example memories", exact=True).click)
                         expect(page.get_by_text("My house keys are on the kitchen counter.", exact=True)).to_be_visible()
-                        page.get_by_role("button", name="Move the keys to the drawer").click()
+                        rerun(page, page.get_by_role("button", name="Move the keys to the drawer", exact=True).click)
                         expect(page.get_by_text("Previous version", exact=True)).to_be_visible()
-                        page.get_by_role("button", name="Ask where my keys are").click()
+                        rerun(page, page.get_by_role("button", name="Ask where my keys are", exact=True).click)
                         expect(page.get_by_text("My house keys are in the hallway drawer.", exact=True)).to_be_visible()
                         expect(page.get_by_text("My house keys are on the kitchen counter.", exact=True)).to_have_count(0)
                         page.screenshot(path=str(SCREENSHOTS / "desktop-guided-demo.png"))
-                        page.get_by_role("button", name="Start again").click()
+                        rerun(page, page.get_by_role("button", name="Start again", exact=True).click)
                         expect(page.get_by_role("button", name="Save two example memories")).to_be_visible()
                         self.assertFalse((Path(folder) / "smoke.db").exists(), "Guided demo wrote into the workspace")
                         page.get_by_role("button", name="Ask MemoryLab").click()
@@ -95,35 +143,37 @@ class BrowserSmoke(unittest.TestCase):
                         expect(page.get_by_role("button", name="Remember something")).to_be_visible(timeout=15000)
                         page.get_by_role("button", name="Remember something").click()
                         expect(page.get_by_role("heading", name="Memories", exact=True)).to_be_visible(timeout=15000)
+                        idle(page)
                         expect(page.get_by_role("tab", name="Add or update", exact=True)).to_have_attribute("aria-selected", "true")
-                        page.get_by_role("tab", name="Library", exact=True).click()
+                        open_tab(page, "Library")
                         expect(page.get_by_text("No active memories yet", exact=True)).to_be_visible()
-                        page.get_by_role("tab", name="Add or update", exact=True).click()
-                        page.get_by_role("textbox", name="New memory topic", exact=True).fill("Observatory")
-                        page.get_by_role("textbox", name="New memory fact", exact=True).fill("Telescope is on the roof.")
-                        page.get_by_role("button", name="Review before saving").click()
+                        open_tab(page, "Add or update")
+                        fill_input(page, "New memory topic", "Observatory")
+                        fill_input(page, "New memory fact", "Telescope is on the roof.")
+                        rerun(page, page.get_by_role("button", name="Review before saving", exact=True).click)
                         expect(page.get_by_role("button", name="Save memory")).to_be_enabled()
                         expect(page.get_by_role("tab", name="Add or update", exact=True)).to_have_attribute("aria-selected", "true")
-                        page.get_by_role("button", name="Save memory").click()
+                        rerun(page, page.get_by_role("button", name="Save memory", exact=True).click)
                         expect(page.get_by_text("Memory M1 saved.", exact=False)).to_be_visible(timeout=15000)
+                        idle(page)
                         expect(page.get_by_role("tab", name="Add or update", exact=True)).to_have_attribute("aria-selected", "true")
-                        page.get_by_role("tab", name="Library", exact=True).click()
+                        open_tab(page, "Library")
                         expect(page.get_by_text("Telescope is on the roof.", exact=True).filter(visible=True)).to_be_visible(timeout=15000)
                         assert_page_layout(self, page, "Memories", background="rgb(251,248,242)")
                         page.screenshot(path=str(SCREENSHOTS / "desktop-memories.png"))
                         page.get_by_role("link", name=re.compile(r"\bAsk\b")).click()
                         expect(page.get_by_role("heading", name="Ask", exact=True)).to_be_visible(timeout=15000)
-                        page.get_by_role("button", name="Find related memories").click()
+                        rerun(page, page.get_by_role("button", name="Find related memories", exact=True).click)
                         expect(page.get_by_text("Enter a question before searching.", exact=True)).to_be_visible()
-                        page.get_by_role("textbox", name="Ask a question", exact=True).fill("Where is telescope?")
-                        page.get_by_role("button", name="Find related memories").click()
+                        fill_input(page, "Ask a question", "Where is telescope?")
+                        rerun(page, page.get_by_role("button", name="Find related memories", exact=True).click)
                         expect(page.get_by_text("Telescope is on the roof.", exact=True).filter(visible=True)).to_be_visible(timeout=15000)
                         page.screenshot(path=str(SCREENSHOTS / "desktop-ask.png"))
                         page.get_by_role("link", name=re.compile("Evaluation Studio")).click()
                         expect(page.get_by_role("heading", name="Evaluation Studio", exact=True)).to_be_visible(timeout=15000)
-                        page.get_by_role("button", name="Run evaluation").click()
+                        rerun(page, page.get_by_role("button", name="Run evaluation", exact=True).click)
                         expect(page.get_by_text("Evaluation finished.", exact=False)).to_be_visible(timeout=30000)
-                        page.get_by_role("tab", name="Results & review").click()
+                        open_tab(page, "Results & review")
                         expect(page.get_by_role("button", name="JSON report")).to_be_visible()
                         page.screenshot(path=str(SCREENSHOTS / "desktop-evaluation.png"))
                         expect(page.locator('[data-testid="stException"]')).to_have_count(0)
